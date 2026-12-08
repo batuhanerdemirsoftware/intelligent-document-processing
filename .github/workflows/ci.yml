@@ -40,7 +40,7 @@ jobs:
         run: docker compose --profile test run --rm --build -e COVERAGE_FILE=/tmp/.coverage tests pytest --cov
       - name: Eval on the 58-document synthetic corpus (must reproduce eval/report.json)
         run: |
-          docker compose --profile test run --rm --no-deps tests sh -c \
+          docker compose --profile test run --rm --no-deps -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/eval:/app/eval:ro" tests sh -c \
             "idp generate /tmp/corpus && idp eval /tmp/corpus --out /tmp/eval --llm mock --max-wrong-auto 0 \
              && python scripts/eval_check.py eval/report.json /tmp/eval/report.json"
       - if: always()
