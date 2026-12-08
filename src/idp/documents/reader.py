@@ -186,9 +186,7 @@ def render_page(upload: Upload, number: int, angle: float = 0.0, width: int = 11
             raise RejectedError(f"unreadable image: {type(exc).__name__}") from exc
         image = image.resize((width, max(1, int(image.height * width / image.width))))
     if angle:
-        image = image.rotate(
-            angle, resample=Image.Resampling.BICUBIC, fillcolor=(255, 255, 255)
-        )
+        image = image.rotate(angle, resample=Image.Resampling.BICUBIC, fillcolor=(255, 255, 255))
     out = io.BytesIO()
     image.convert("RGB").save(out, format="PNG", optimize=True)
     return out.getvalue()

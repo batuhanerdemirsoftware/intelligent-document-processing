@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intelligent Document Processing · cover</title>
+<style>
+/* Fonts are injected by capture.py as data URLs (the page makes no requests). */
+:root { --bench: #12201b; --bench-2: #1a2d27; --bench-3: #2a4239; --ink: #16201d; --paper: #fbfaf5;
+  --hl: #d8f25c; --hl-ink: #2b3600; --muted: #a9bab2; --ok: #3fbf86; --bad: #ff8f80;
+  --display: "Fraunces", Georgia, serif; --ui: "Hanken", system-ui, sans-serif; --mono: "Plex Mono", monospace; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1600px; height: 1000px; overflow: hidden; }
+body { background: radial-gradient(ellipse 900px 700px at 1130px 470px, #22433a 0%, var(--bench) 70%); color: #eef3ee; font-family: var(--ui); position: relative; }
+/* corner crop marks, like a scanner bed */
+.crop { position: absolute; width: 46px; height: 46px; border: 4px solid var(--hl); }
+.c1 { left: 40px; top: 40px; border-right: 0; border-bottom: 0; } .c2 { right: 40px; top: 40px; border-left: 0; border-bottom: 0; }
+.c3 { left: 40px; bottom: 40px; border-right: 0; border-top: 0; } .c4 { right: 40px; bottom: 40px; border-left: 0; border-top: 0; }
+
+.left { position: absolute; left: 104px; top: 108px; width: 640px; }
+.kicker { font: 600 21px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 650 98px/0.96 var(--display); letter-spacing: -0.035em; margin-top: 30px; }
+h1 mark { background: linear-gradient(transparent 10%, var(--hl) 10% 90%, transparent 90%); color: var(--hl-ink); padding: 0 .08em; }
+.prop { font: 500 31px/1.3 var(--ui); color: #d5e0d9; margin-top: 34px; }
+.prop b { color: #fff; }
+.stack { position: absolute; left: 104px; bottom: 100px; display: flex; flex-wrap: wrap; gap: 12px; width: 680px; }
+.stack .chip { font-size: 19px; padding: 12px 14px; }
+.chip { font: 600 21px/1 var(--mono); padding: 13px 16px; border-radius: 10px; border: 2px solid var(--bench-3); background: var(--bench-2); color: #e9efe9; }
+.chip.k { background: var(--hl); color: var(--hl-ink); border-color: var(--hl); }
+.foot { position: absolute; left: 104px; bottom: 62px; font: 500 17px/1 var(--ui); color: var(--muted); }
+
+/* ---- the document on the lightbox ---- */
+.doc { position: absolute; left: 800px; top: 96px; width: 470px; height: 640px; background: var(--paper); color: var(--ink); border-radius: 4px; transform: rotate(-3deg);
+  box-shadow: 0 30px 70px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08); padding: 40px 38px; font-family: Georgia, serif; }
+.doc .sup { font: 700 24px/1 Georgia, serif; }
+.doc .addr { font: 400 14px/1.45 Georgia, serif; color: #4a514d; margin-top: 8px; }
+.doc .title { position: absolute; right: 38px; top: 40px; font: 700 30px/1 Georgia, serif; }
+.meta { position: absolute; right: 38px; top: 112px; font: 400 15px/1.9 Georgia, serif; text-align: right; }
+.table { position: absolute; left: 38px; right: 38px; top: 270px; font: 400 15px/1 Georgia, serif; }
+.row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid #d6d6cc; }
+.row.h { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.totals { position: absolute; left: 38px; top: 450px; width: 260px; font: 400 15px/2 Georgia, serif; }
+.totals div { display: flex; justify-content: space-between; } .totals .g { font-weight: 700; font-size: 18px; }
+.hl { background: rgba(216,242,92,.75); outline: 2px solid #2b3600; border-radius: 3px; padding: 0 3px; }
+.hl.warn { background: rgba(216,242,92,.55); outline: 2px dashed #8a6d00; }
+.stamp { position: absolute; left: 230px; bottom: 26px; font: 800 30px/1 var(--ui); letter-spacing: .12em; color: #17694a; border: 4px solid #17694a; border-radius: 8px; padding: 10px 14px; transform: rotate(-9deg); opacity: .92; }
+
+/* ---- extracted fields panel ---- */
+.panel { position: absolute; left: 1160px; top: 330px; width: 400px; background: #fbfaf5; color: var(--ink); border-radius: 14px; padding: 20px 22px 16px; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.panel h3 { font: 600 14px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #59655f; margin-bottom: 12px; }
+.f { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 0; border-bottom: 1px solid #e1e3dc; }
+.f:last-child { border-bottom: 0; }
+.f .n { font: 600 14px/1 var(--ui); color: #59655f; }
+.f .v { grid-column: 1; font: 600 21px/1.1 var(--mono); }
+.ticks { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 3px; align-items: center; }
+.ticks i { width: 9px; height: 18px; border-radius: 2px; background: #d5d9d0; } .ticks i.on { background: #17694a; }
+.ticks.mid i.on { background: #9a8400; }
+.f.flag { background: linear-gradient(90deg, #f1fbc4, #fff 70%); margin: 0 -22px; padding: 10px 22px; box-shadow: inset 5px 0 0 var(--hl); }
+.badge { font: 700 13px/1 var(--mono); background: #fbe2de; color: #6e160e; padding: 5px 7px; border-radius: 5px; }
+.wire { position: absolute; border-top: 2.5px dashed var(--hl); transform-origin: left center; }
+.ok { position: absolute; left: 1160px; top: 826px; width: 400px; font: 600 18px/1.35 var(--ui); color: #d5e0d9; display: flex; gap: 10px; }
+.ok svg { flex: none; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="crop c1"></div><div class="crop c2"></div><div class="crop c3"></div><div class="crop c4"></div>
+
+<div class="left">
+  <div class="kicker">Document AI · portfolio</div>
+  <h1>Invoices in,<br><mark>checked</mark> data out</h1>
+  <p class="prop">Reads text PDFs, scans and photos, <b>checks every total</b>, catches duplicates, and shows a person only what is <b>uncertain</b>, highlighted on the page.</p>
+</div>
+<div class="stack">
+  <span class="chip k">OCR · Tesseract</span><span class="chip">LLM, grounded</span><span class="chip">Python · PostgreSQL</span><span class="chip">Google Sheets</span><span class="chip">Accounting API</span>
+</div>
+<div class="foot">Fictional companies · synthetic documents · runs offline · MIT</div>
+
+<div class="doc">
+  <div class="sup">Kessler Druck GmbH</div>
+  <div class="addr">Lindenallee 7 · 20095 Hamburg<br>USt-ID <span class="hl">DE900311201</span></div>
+  <div class="title">Rechnung</div>
+  <div class="meta">Rechnungsnummer <span class="hl warn">F2026-0483</span><br>Datum <span class="hl">05.07.2026</span></div>
+  <div class="table">
+    <div class="row h"><span>Leistung</span><span>Anzahl</span><span>Gesamt</span></div>
+    <div class="row"><span>Flyer A5, 1.000 Stk.</span><span>9</span><span>1.161,00</span></div>
+    <div class="row"><span>Plakate A1</span><span>4</span><span>248,00</span></div>
+    <div class="row"><span>Satz &amp; Layout</span><span>2</span><span>190,00</span></div>
+  </div>
+  <div class="totals">
+    <div><span>Netto</span><span>1.599,00 €</span></div>
+    <div><span>USt 19 %</span><span>303,81 €</span></div>
+    <div class="g"><span>Gesamt</span><span class="hl">1.902,81 €</span></div>
+  </div>
+  <div class="stamp">BOOKED</div>
+</div>
+
+<div class="panel">
+  <h3>Extracted · validated</h3>
+  <div class="f"><span class="n">Supplier · master list</span><span class="v">SUP-002</span><span class="ticks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+  <div class="f flag"><span class="n">Invoice number · OCR 74 %</span><span class="v">F2026-0483</span><span class="ticks mid"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span></div>
+  <div class="f"><span class="n">Net + tax = total ✓</span><span class="v">1,902.81 EUR</span><span class="ticks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+  <div class="f"><span class="n">Duplicate check</span><span class="v">none found</span><span class="ticks"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+</div>
+<div class="ok"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d8f25c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>0 of 28 auto-approved documents wrong on the 58-document synthetic eval</div>
+</body>
+</html>

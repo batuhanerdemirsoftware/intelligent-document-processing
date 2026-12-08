@@ -13,7 +13,9 @@ from idp.documents.reader import RejectedError, Upload, check, read, render_page
 from tests.conftest import file_bytes
 
 
-def _pdf(pages: int = 1, text: str = "Invoice 123 total 10.00 EUR due 2026-01-01", **kw: Any) -> bytes:
+def _pdf(
+    pages: int = 1, text: str = "Invoice 123 total 10.00 EUR due 2026-01-01", **kw: Any
+) -> bytes:
     buf = io.BytesIO()
     c = Canvas(buf, **kw)
     for _ in range(pages):

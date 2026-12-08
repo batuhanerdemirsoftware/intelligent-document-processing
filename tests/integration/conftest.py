@@ -59,8 +59,12 @@ def app_engine(owner_engine: Engine) -> Engine:
 @pytest.fixture
 def store(owner_engine: Engine, app_engine: Engine) -> Store:
     with owner_engine.begin() as conn:
-        conn.execute(text("TRUNCATE idp.documents, idp.files, idp.exports, idp.field_edits, "
-                          "idp.llm_calls, idp.audit_log RESTART IDENTITY CASCADE"))
+        conn.execute(
+            text(
+                "TRUNCATE idp.documents, idp.files, idp.exports, idp.field_edits, "
+                "idp.llm_calls, idp.audit_log RESTART IDENTITY CASCADE"
+            )
+        )
     return Store(app_engine)
 
 
@@ -90,8 +94,10 @@ def csrf_of(html: str) -> str:
 
 def login(c: TestClient, password: str = PASSWORD) -> str:
     """Log in and return the CSRF token of the new session (login starts a fresh session)."""
-    r = c.post("/login", data={"username": "reviewer", "password": password,
-                               "csrf": csrf_of(c.get("/login").text)})
+    r = c.post(
+        "/login",
+        data={"username": "reviewer", "password": password, "csrf": csrf_of(c.get("/login").text)},
+    )
     return csrf_of(r.text)
 
 
@@ -108,7 +114,13 @@ def accounting() -> Iterator[TestClient]:
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE acct.bills, acct.idempotency_keys RESTART IDENTITY"))
     app = create_accounting(
-        AccountingSettings(database_url=MOCKS_URL, api_token=SecretStr(ACCT_TOKEN),
-                           fault_injection=True, log_format="console"), st)
+        AccountingSettings(
+            database_url=MOCKS_URL,
+            api_token=SecretStr(ACCT_TOKEN),
+            fault_injection=True,
+            log_format="console",
+        ),
+        st,
+    )
     with TestClient(app) as c:
         yield c

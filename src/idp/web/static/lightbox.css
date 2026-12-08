@@ -139,7 +139,11 @@ form.inline { display: inline; }
 .lightbox-bar { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 14px 0; background: linear-gradient(var(--bench) 70%, transparent); color: var(--bench-ink); }
 .lightbox-bar .fname { display: flex; gap: 8px; align-items: center; font: 600 14px/1 var(--mono); color: var(--bench-muted); }
 .page { position: relative; margin: 6px auto 26px; max-width: 860px; box-shadow: 0 18px 50px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.06); background: #fff; }
-.page img { display: block; width: 100%; height: auto; }
+.page { overflow: hidden; }
+.page img { position: relative; display: block; width: 100%; height: auto; background: var(--paper); }
+.page::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 90px; background: linear-gradient(transparent, rgba(216,242,92,.35), transparent); animation: sweep 1.4s ease-in-out infinite; }
+@keyframes sweep { from { transform: translateY(-90px); } to { transform: translateY(1400px); } }
+.page img, .page .boxes { z-index: 1; }
 .page .boxes { position: absolute; inset: 0; width: 100%; height: 100%; }
 .page figcaption { position: absolute; right: 0; bottom: -22px; font: 600 12px/1 var(--mono); color: var(--bench-muted); }
 .hl { fill: rgba(216,242,92,.0); stroke: none; transition: fill .12s; pointer-events: none; }
@@ -239,7 +243,7 @@ table.items { width: 100%; border-collapse: collapse; font-size: 14px; }
   .field .meta { grid-column: 1; }
   .panel { padding: 20px 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .scan { animation: none; opacity: .5; } * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .scan, .page::before { animation: none; opacity: .5; } * { transition: none !important; } }
 
 /* ---------- mock accounting ledger (a different product: green ledger paper) ---------- */
 body.ledger { background: #eef3ec; }
@@ -249,3 +253,5 @@ body.ledger { background: #eef3ec; }
 .ledger table { width: 100%; border-collapse: collapse; background: repeating-linear-gradient(#fff 0 43px, #e7f1ea 43px 44px); }
 .ledger th { text-align: left; font: 600 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: #3c5249; padding: 10px; border-bottom: 2px solid #0d3b2e; }
 .ledger td { padding: 12px 10px; height: 44px; }
+.ledger th.num { text-align: right; }
+.ledger tr.fresh td { background: var(--hl-soft); transition: background .3s; }

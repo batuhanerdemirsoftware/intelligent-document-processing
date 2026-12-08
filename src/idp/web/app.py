@@ -40,10 +40,20 @@ STATUS = {
     "rejected": ("Rejected", "muted"),
     "failed": ("Failed", "bad"),
 }
-TABS = (("review", "To check"), ("done", "Approved"), ("exported", "Exported"),
-        ("failed", "Failed"), ("all", "All"))
-SOURCE = {"rule": "layout rule", "llm": "LLM", "master": "master list", "human": "you",
-          "derived": "calculated"}
+TABS = (
+    ("review", "To check"),
+    ("done", "Approved"),
+    ("exported", "Exported"),
+    ("failed", "Failed"),
+    ("all", "All"),
+)
+SOURCE = {
+    "rule": "layout rule",
+    "llm": "LLM",
+    "master": "master list",
+    "human": "you",
+    "derived": "calculated",
+}
 
 
 class LoginThrottle:
@@ -135,9 +145,7 @@ def conf_level(confidence: float, threshold: float) -> str:
     return "mid" if confidence >= 0.6 else "low"
 
 
-def create_app(  # noqa: C901 - route definitions
-    settings: AppSettings | None = None, store: Store | None = None
-) -> FastAPI:
+def create_app(settings: AppSettings | None = None, store: Store | None = None) -> FastAPI:
     """Build the review app."""
     s = settings or AppSettings()
     configure_logging(s.log_level, s.log_format)
@@ -149,23 +157,40 @@ def create_app(  # noqa: C901 - route definitions
     throttle = LoginThrottle()
     pages = PageCache()
 
-    app = FastAPI(title="Document review", version=__version__, docs_url=None, redoc_url=None,
-                  openapi_url=None)
-    install_basics(app, large_bodies={"/upload": MAX_BYTES * 3, "/api/v1/documents": MAX_BYTES + 65536})
-    app.add_middleware(SessionMiddleware, secret_key=s.session_secret.get_secret_value(),
-                       session_cookie="idp_session", same_site="strict",
-                       https_only=s.secure_cookie, max_age=8 * 3600)
+    app = FastAPI(
+        title="Document review",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
+    install_basics(
+        app, large_bodies={"/upload": MAX_BYTES * 3, "/api/v1/documents": MAX_BYTES + 65536}
+    )
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=s.session_secret.get_secret_value(),
+        session_cookie="idp_session",
+        same_site="strict",
+        https_only=s.secure_cookie,
+        max_age=8 * 3600,
+    )
     app.state.store = st
 
     def render(request: Request, name: str, status_code: int = 200, **context: Any) -> HTMLResponse:
-        return TEMPLATES.TemplateResponse(request, name, {
-            "csrf": csrf_token(request),
-            "user": request.session.get("user"),
-            "flashes": request.session.pop("flash", []),
-            "status_map": STATUS,
-            "counts": context.pop("counts", None) or st.counts(),
-            **context,
-        }, status_code=status_code)
+        return TEMPLATES.TemplateResponse(
+            request,
+            name,
+            {
+                "csrf": csrf_token(request),
+                "user": request.session.get("user"),
+                "flashes": request.session.pop("flash", []),
+                "status_map": STATUS,
+                "counts": context.pop("counts", None) or st.counts(),
+                **context,
+            },
+            status_code=status_code,
+        )
 
     @app.exception_handler(LoginRequiredError)
     async def _login(request: Request, _: LoginRequiredError) -> Response:
@@ -180,12 +205,25 @@ def create_app(  # noqa: C901 - route definitions
         if request.url.path.startswith("/api/") or "text/html" not in request.headers.get(
             "accept", ""
         ):
-            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code,
-                                headers=getattr(exc, "headers", None))
-        return TEMPLATES.TemplateResponse(request, "error.html", {
-            "status": exc.status_code, "detail": exc.detail, "user": request.session.get("user"),
-            "csrf": csrf_token(request), "flashes": [], "counts": None, "status_map": STATUS,
-        }, status_code=exc.status_code)
+            return JSONResponse(
+                {"detail": exc.detail},
+                status_code=exc.status_code,
+                headers=getattr(exc, "headers", None),
+            )
+        return TEMPLATES.TemplateResponse(
+            request,
+            "error.html",
+            {
+                "status": exc.status_code,
+                "detail": exc.detail,
+                "user": request.session.get("user"),
+                "csrf": csrf_token(request),
+                "flashes": [],
+                "counts": None,
+                "status_map": STATUS,
+            },
+            status_code=exc.status_code,
+        )
 
     # ------------------------------------------------------------------ health
     @app.get("/health")
@@ -193,10 +231,17 @@ def create_app(  # noqa: C901 - route definitions
         """Liveness plus a database round trip; queue sizes for monitoring."""
         try:
             counts = st.counts()
-        except Exception:  # noqa: BLE001 - report, never raise
+        except Exception:
             return JSONResponse({"status": "degraded", "database": "down"}, status_code=503)
-        return JSONResponse({"status": "ok", "database": "ok", "version": __version__,
-                             "llm": s.llm_provider, "queue": counts})
+        return JSONResponse(
+            {
+                "status": "ok",
+                "database": "ok",
+                "version": __version__,
+                "llm": s.llm_provider,
+                "queue": counts,
+            }
+        )
 
     # ------------------------------------------------------------------ login
     @app.get("/login", response_class=HTMLResponse)
@@ -250,10 +295,9 @@ def create_app(  # noqa: C901 - route definitions
 
     @app.get("/ui/status.json")
     def status(who: User) -> dict[str, Any]:
-        """Polled by the queue page while documents are being read."""
+        """Return queue counts; the queue page polls this while documents are read."""
         counts = st.counts()
-        return {"counts": counts,
-                "reading": counts.get("queued", 0) + counts.get("processing", 0)}
+        return {"counts": counts, "reading": counts.get("queued", 0) + counts.get("processing", 0)}
 
     @app.post("/upload")
     async def upload(
@@ -281,8 +325,12 @@ def create_app(  # noqa: C901 - route definitions
         if added:
             flash(request, "ok", f"{added} document{'s' * (added != 1)} added. Reading them now.")
         if known:
-            flash(request, "info", f"{known} file{'s' * (known != 1)} had been uploaded before "
-                  "(same content), skipped.")
+            flash(
+                request,
+                "info",
+                f"{known} file{'s' * (known != 1)} had been uploaded before "
+                "(same content), skipped.",
+            )
         for r in refused:
             flash(request, "bad", r)
         return RedirectResponse("/", status_code=303)
@@ -309,32 +357,69 @@ def create_app(  # noqa: C901 - route definitions
         required = set(REQUIRED.get(doc.get("doc_type") or "", []))
         rows = []
         for name in order:
-            f = fields.get(name) or {"value": None, "confidence": 0.0, "source": None,
-                                     "page": None, "box": None, "raw": ""}
+            f = fields.get(name) or {
+                "value": None,
+                "confidence": 0.0,
+                "source": None,
+                "page": None,
+                "box": None,
+                "raw": "",
+            }
             level = conf_level(float(f["confidence"]), s.auto_approve_threshold)
             needs = name in flagged or (level != "high" and (name in required or f["value"]))
-            rows.append({"name": name, "label": label_of(name), **f,
-                         "level": level, "issues": flagged.get(name, []), "needs": needs,
-                         "required": name in required, "source_label": SOURCE.get(f["source"], "")})
+            rows.append(
+                {
+                    "name": name,
+                    "label": label_of(name),
+                    **f,
+                    "level": level,
+                    "issues": flagged.get(name, []),
+                    "needs": needs,
+                    "required": name in required,
+                    "source_label": SOURCE.get(f["source"], ""),
+                }
+            )
         items = []
         for i, it in enumerate(ex.get("items", [])):
             low = min(float(c["confidence"]) for c in it.values())
-            items.append({"index": i, "cells": it,
-                          "level": conf_level(low, s.auto_approve_threshold)})
-        page_count = len(ex.get("pages", [])) or (doc.get("pages") or 0)
+            items.append(
+                {"index": i, "cells": it, "level": conf_level(low, s.auto_approve_threshold)}
+            )
+        page_meta = ex.get("pages", [])
+        page_count = len(page_meta) or (doc.get("pages") or 0)
+        heights = [round(1000 * float(m.get("ratio", 1.414))) for m in page_meta] or [
+            1414
+        ] * page_count
         boxes = [
             {"name": r["name"], "page": r["page"], "box": r["box"], "level": r["level"]}
-            for r in rows if r.get("box") and r.get("page")
+            for r in rows
+            if r.get("box") and r.get("page")
         ] + [
-            {"name": f"items.{it['index']}", "page": c["page"], "box": c["box"],
-             "level": it["level"]}
-            for it in items for c in [it["cells"]["description"]] if c.get("box") and c.get("page")
+            {
+                "name": f"items.{it['index']}",
+                "page": c["page"],
+                "box": c["box"],
+                "level": it["level"],
+            }
+            for it in items
+            for c in [it["cells"]["description"]]
+            if c.get("box") and c.get("page")
         ]
         errors = [i for i in issues if i["severity"] == "error"]
         return render(
-            request, "document.html", doc=doc, rows=rows, items=items, issues=issues,
-            errors=errors, page_count=page_count, boxes=boxes, edits=st.edits(doc_id),
-            exports=st.exports_of(doc_id), editable=doc["status"] == "needs_review",
+            request,
+            "document.html",
+            doc=doc,
+            rows=rows,
+            items=items,
+            issues=issues,
+            errors=errors,
+            page_count=page_count,
+            boxes=boxes,
+            heights=heights,
+            edits=st.edits(doc_id),
+            exports=st.exports_of(doc_id),
+            editable=doc["status"] == "needs_review",
             check_count=sum(1 for r in rows if r["needs"]),
             threshold=s.auto_approve_threshold,
         )
@@ -348,15 +433,16 @@ def create_app(  # noqa: C901 - route definitions
             data = st.file(doc_id)
             if data is None:
                 raise HTTPException(status_code=404)
-            meta = ((doc.get("extraction") or {}).get("pages") or [])
+            meta = (doc.get("extraction") or {}).get("pages") or []
             angle = meta[number - 1]["angle"] if 0 < number <= len(meta) else 0.0
             try:
                 cached = render_page(Upload(data, doc["media_type"], doc["sha256"]), number, angle)
             except RejectedError as exc:
                 raise HTTPException(status_code=404, detail=str(exc)) from exc
             pages.put((doc_id, number), cached)
-        return Response(cached, media_type="image/png",
-                        headers={"Cache-Control": "private, max-age=3600"})
+        return Response(
+            cached, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"}
+        )
 
     @app.get("/documents/{doc_id}/original")
     def original(who: User, doc_id: str) -> Response:
@@ -364,8 +450,11 @@ def create_app(  # noqa: C901 - route definitions
         doc = _doc(doc_id)
         data = st.file(doc_id) or b""
         safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in doc["filename"])
-        return Response(data, media_type=doc["media_type"],
-                        headers={"Content-Disposition": f'attachment; filename="{safe}"'})
+        return Response(
+            data,
+            media_type=doc["media_type"],
+            headers={"Content-Disposition": f'attachment; filename="{safe}"'},
+        )
 
     @app.post("/documents/{doc_id}/fields")
     def edit_field(
@@ -420,8 +509,11 @@ def create_app(  # noqa: C901 - route definitions
                 flash(request, "bad", "Fill in the required fields before approving.")
                 return RedirectResponse(f"/documents/{doc_id}", status_code=303)
             if errors and not override:
-                flash(request, "bad", "There are open problems. Fix them, or tick "
-                      "“Approve anyway” and say why.")
+                flash(
+                    request,
+                    "bad",
+                    "There are open problems. Fix them, or tick “Approve anyway” and say why.",
+                )
                 return RedirectResponse(f"/documents/{doc_id}", status_code=303)
             if errors and not note.strip():
                 flash(request, "bad", "Say why you approve despite the problems.")
@@ -449,7 +541,7 @@ def create_app(  # noqa: C901 - route definitions
     # ------------------------------------------------------------------ exports
     @app.get("/exports", response_class=HTMLResponse)
     def exports_page(request: Request, who: User) -> HTMLResponse:
-        """Exports that gave up after their retries."""
+        """Show exports that gave up after their retries."""
         return render(request, "exports.html", dead=st.dead_exports(), sheet=s.sheet_backend)
 
     @app.post("/exports/{export_id}/retry")
@@ -468,8 +560,9 @@ def create_app(  # noqa: C901 - route definitions
     def bearer(authorization: Annotated[str, Header()] = "") -> None:
         token = s.api_token.get_secret_value()
         if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
-            raise HTTPException(status_code=401, detail="invalid token",
-                                headers={"WWW-Authenticate": "Bearer"})
+            raise HTTPException(
+                status_code=401, detail="invalid token", headers={"WWW-Authenticate": "Bearer"}
+            )
 
     @app.post("/api/v1/documents", status_code=202, dependencies=[Depends(bearer)])
     async def api_upload(file: Annotated[UploadFile, File()]) -> JSONResponse:
@@ -481,17 +574,26 @@ def create_app(  # noqa: C901 - route definitions
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         doc_id, new = st.add(up, (file.filename or "upload").rsplit("/", 1)[-1][:120], "api")
         doc = st.get(doc_id) or {}
-        return JSONResponse({"id": doc_id, "status": doc.get("status"), "created": new},
-                            status_code=202 if new else 200)
+        return JSONResponse(
+            {"id": doc_id, "status": doc.get("status"), "created": new},
+            status_code=202 if new else 200,
+        )
 
     @app.get("/api/v1/documents/{doc_id}", dependencies=[Depends(bearer)])
     def api_get(doc_id: str) -> dict[str, Any]:
         """Status, decision reasons and (once approved) the validated data."""
         doc = _doc(doc_id)
         approved = doc["status"] in ("auto_approved", "approved", "exported")
-        return {"id": doc_id, "status": doc["status"], "doc_type": doc["doc_type"],
-                "reasons": doc["reasons"] or [], "data": doc["data"] if approved else None,
-                "exports": [{"target": e["target"], "status": e["status"],
-                             "external_id": e["external_id"]} for e in st.exports_of(doc_id)]}
+        return {
+            "id": doc_id,
+            "status": doc["status"],
+            "doc_type": doc["doc_type"],
+            "reasons": doc["reasons"] or [],
+            "data": doc["data"] if approved else None,
+            "exports": [
+                {"target": e["target"], "status": e["status"], "external_id": e["external_id"]}
+                for e in st.exports_of(doc_id)
+            ],
+        }
 
     return app

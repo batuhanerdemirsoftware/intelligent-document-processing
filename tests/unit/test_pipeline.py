@@ -69,7 +69,9 @@ def test_receipt_text_is_auto_approved(docs: dict[str, Document], master: Suppli
     assert out.decision == "auto_approved", out.reasons
 
 
-def test_threshold_controls_auto_approval(docs: dict[str, Document], master: SupplierMaster) -> None:
+def test_threshold_controls_auto_approval(
+    docs: dict[str, Document], master: SupplierMaster
+) -> None:
     out = run(docs["inv-01"], master, policy=Policy(threshold=1.0))
     assert out.decision == "needs_review"
 

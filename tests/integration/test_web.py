@@ -43,14 +43,19 @@ def test_pages_need_login(client: TestClient) -> None:
 
 
 def test_login_csrf_and_throttle(client: TestClient) -> None:
-    assert client.post("/login", data={"username": "reviewer", "password": "x",
-                                       "csrf": "forged"}).status_code == 403
+    assert (
+        client.post(
+            "/login", data={"username": "reviewer", "password": "x", "csrf": "forged"}
+        ).status_code
+        == 403
+    )
     for _ in range(5):
         login(client, password="wrong")
     page = client.get("/login")
     csrf = page.text.split('name="csrf" value="')[1].split('"')[0]
-    blocked = client.post("/login", data={"username": "reviewer", "password": "test-reviewer-pw",
-                                          "csrf": csrf})
+    blocked = client.post(
+        "/login", data={"username": "reviewer", "password": "test-reviewer-pw", "csrf": csrf}
+    )
     assert blocked.status_code == 401 and "Too many attempts" in blocked.text
 
 
@@ -70,9 +75,11 @@ def test_upload_dedupes_and_refuses_bad_files(
 ) -> None:
     c, csrf = reviewer
     pdf = file_bytes(corpus, manifest, "inv-01")
-    files = [("files", ("inv-01.pdf", pdf, "application/pdf")),
-             ("files", ("again.pdf", pdf, "application/pdf")),
-             ("files", ("evil.exe", b"MZ\x90\x00", "application/pdf"))]
+    files = [
+        ("files", ("inv-01.pdf", pdf, "application/pdf")),
+        ("files", ("again.pdf", pdf, "application/pdf")),
+        ("files", ("evil.exe", b"MZ\x90\x00", "application/pdf")),
+    ]
     r = c.post("/upload", data={"csrf": csrf}, files=files)
     assert "1 document added" in r.text
     assert "had been uploaded before" in r.text
@@ -99,13 +106,16 @@ def test_review_page_shows_issue_and_highlight_boxes(reviewer: Reviewer, inv27: 
 
 def test_edit_field_reruns_checks_and_keeps_history(reviewer: Reviewer, inv27: str) -> None:
     c, csrf = reviewer
-    r = c.post(f"/documents/{inv27}/fields",
-               data={"csrf": csrf, "name": "items.0.amount", "value": "1161,00"})
+    r = c.post(
+        f"/documents/{inv27}/fields",
+        data={"csrf": csrf, "name": "items.0.amount", "value": "1161,00"},
+    )
     assert "Saved items 0 amount. Checks ran again." in r.text
     assert "9 × 129.00" not in r.text
     assert "Line items add up to 1161.00, the subtotal says 1171.00." in r.text
-    bad = c.post(f"/documents/{inv27}/fields", data={"csrf": csrf, "name": "issue_date",
-                                                     "value": "someday"})
+    bad = c.post(
+        f"/documents/{inv27}/fields", data={"csrf": csrf, "name": "issue_date", "value": "someday"}
+    )
     assert "not a valid issue date" in bad.text
     assert "Edit history (1)" in bad.text
 
@@ -119,8 +129,15 @@ def test_approve_needs_override_and_reason_when_problems_remain(
     assert "There are open problems" in r.text
     r = c.post(url, data={"csrf": csrf, "action": "approve", "override": "true"})
     assert "Say why" in r.text
-    r = c.post(url, data={"csrf": csrf, "action": "approve", "override": "true",
-                          "note": "supplier confirmed by phone"})
+    r = c.post(
+        url,
+        data={
+            "csrf": csrf,
+            "action": "approve",
+            "override": "true",
+            "note": "supplier confirmed by phone",
+        },
+    )
     assert store.get(inv27)["status"] == "approved"
     assert {e["target"] for e in store.exports_of(inv27)} == {"accounting", "sheet"}
     again = c.post(url, data={"csrf": csrf, "action": "reject"})
@@ -130,20 +147,27 @@ def test_approve_needs_override_and_reason_when_problems_remain(
 
 
 def test_reject_moves_to_the_next_document(
-    reviewer: Reviewer, store: Store, master: SupplierMaster, corpus: Path,
+    reviewer: Reviewer,
+    store: Store,
+    master: SupplierMaster,
+    corpus: Path,
     manifest: dict[str, Any],
 ) -> None:
     c, csrf = reviewer
     a = processed(store, master, file_bytes(corpus, manifest, "inv-25"), "inv-25.pdf")
     b = processed(store, master, file_bytes(corpus, manifest, "inv-27"), "inv-27.pdf")
-    r = c.post(f"/documents/{a}/decision", data={"csrf": csrf, "action": "reject"},
-               follow_redirects=False)
+    r = c.post(
+        f"/documents/{a}/decision", data={"csrf": csrf, "action": "reject"}, follow_redirects=False
+    )
     assert r.headers["location"] == f"/documents/{b}"
     assert store.get(a)["status"] == "rejected"
 
 
 def test_approve_blocked_without_required_fields(
-    reviewer: Reviewer, store: Store, master: SupplierMaster, corpus: Path,
+    reviewer: Reviewer,
+    store: Store,
+    master: SupplierMaster,
+    corpus: Path,
     manifest: dict[str, Any],
 ) -> None:
     c, csrf = reviewer
@@ -151,8 +175,10 @@ def test_approve_blocked_without_required_fields(
     w = Worker(store, settings(llm_provider="none"), master, None, None, Sheets())  # type: ignore[arg-type]
     w.process_one()
     assert store.get(doc_id)["data"] is None
-    r = c.post(f"/documents/{doc_id}/decision", data={"csrf": csrf, "action": "approve",
-                                                     "override": "true", "note": "x"})
+    r = c.post(
+        f"/documents/{doc_id}/decision",
+        data={"csrf": csrf, "action": "approve", "override": "true", "note": "x"},
+    )
     assert "Fill in the required fields" in r.text
 
 
@@ -174,8 +200,16 @@ def test_dead_exports_page_and_retry(reviewer: Reviewer, store: Store) -> None:
     c, csrf = reviewer
     assert "Every export went through" in c.get("/exports").text
     doc_id, _ = store.add(check(b"%PDF-1.4 e"), "e.pdf", "t")
-    store.save_result(doc_id, {"status": "auto_approved", "doc_type": "receipt", "data": {},
-                               "extraction": {"fields": {}}, "reasons": []})
+    store.save_result(
+        doc_id,
+        {
+            "status": "auto_approved",
+            "doc_type": "receipt",
+            "data": {},
+            "extraction": {"fields": {}},
+            "reasons": [],
+        },
+    )
     job = store.claim_export()
     store.export_failed(job["id"], "HTTP 403", 1, 1)
     page = c.get("/exports")
@@ -184,8 +218,9 @@ def test_dead_exports_page_and_retry(reviewer: Reviewer, store: Store) -> None:
     assert "not waiting" in c.post(f"/exports/{job['id']}/retry", data={"csrf": csrf}).text
 
 
-def test_api_upload_is_idempotent(client: TestClient, corpus: Path,
-                                  manifest: dict[str, Any]) -> None:
+def test_api_upload_is_idempotent(
+    client: TestClient, corpus: Path, manifest: dict[str, Any]
+) -> None:
     pdf = file_bytes(corpus, manifest, "inv-02")
     auth = {"Authorization": f"Bearer {API_TOKEN}"}
     assert client.post("/api/v1/documents", files={"file": ("a.pdf", pdf)}).status_code == 401
@@ -201,12 +236,16 @@ def test_api_upload_is_idempotent(client: TestClient, corpus: Path,
 
 
 def test_body_limit_and_health(client: TestClient, store: Store) -> None:
-    r = client.post("/login", content=b"x" * 300_000,
-                    headers={"content-type": "application/x-www-form-urlencoded"})
+    r = client.post(
+        "/login",
+        content=b"x" * 300_000,
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
     assert r.status_code == 413
     assert client.get("/health").json()["database"] == "ok"
-    broken = web.create_app(settings(), Store(create_engine(
-        "postgresql+psycopg://idp_app:wrong@127.0.0.1:1/idp")))
+    broken = web.create_app(
+        settings(), Store(create_engine("postgresql+psycopg://idp_app:wrong@127.0.0.1:1/idp"))
+    )
     with TestClient(broken) as c:
         assert c.get("/health").status_code == 503
 

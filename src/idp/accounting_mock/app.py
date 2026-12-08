@@ -112,8 +112,14 @@ def create_app(
         st.init()
         yield
 
-    app = FastAPI(title="Mock accounting system", version=__version__, docs_url=None,
-                  redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app = FastAPI(
+        title="Mock accounting system",
+        version=__version__,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
     install_basics(app)
     app.state.store = st
     app.state.faults = faults
@@ -159,9 +165,11 @@ def create_app(
     @app.get("/api/v1/bills", dependencies=[Depends(bearer)])
     def list_bills() -> dict[str, Any]:
         """Booked bills, newest first."""
-        return {"results": [
-            {"id": b["number"], "vendor_id": b["vendor_id"], **b["body"]} for b in st.recent()
-        ]}
+        return {
+            "results": [
+                {"id": b["number"], "vendor_id": b["vendor_id"], **b["body"]} for b in st.recent()
+            ]
+        }
 
     @app.post("/__admin/faults", dependencies=[Depends(bearer)])
     def set_faults(body: FaultIn) -> dict[str, int]:
@@ -177,7 +185,7 @@ def create_app(
         try:
             with st.engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
-        except Exception:  # noqa: BLE001 - report, never raise
+        except Exception:
             return JSONResponse({"status": "degraded", "database": "down"}, status_code=503)
         return JSONResponse({"status": "ok", "database": "ok"})
 

@@ -1,0 +1,755 @@
+{
+ "generated_at": "2026-12-08T19:23:30+00:00",
+ "provider": "rules only",
+ "documents": 58,
+ "doc_type_accuracy": "58/58",
+ "auto_approved": 28,
+ "auto_approved_but_wrong": 0,
+ "auto_approved_but_wrong_rate": 0.0,
+ "auto_approved_but_wrong_docs": [],
+ "overall": {
+  "predicted": 656,
+  "expected": 720,
+  "correct": 649,
+  "precision": 0.989,
+  "recall": 0.901
+ },
+ "flags_caught": {
+  "duplicate": "2/2",
+  "line_mismatch": "2/2",
+  "unknown_supplier": "2/2"
+ },
+ "fields": {
+  "contract.auto_renewal": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.clauses": {
+   "predicted": 17,
+   "expected": 17,
+   "correct": 17,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.effective_date": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.end_date": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.governing_law": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.liability_cap": {
+   "predicted": 5,
+   "expected": 5,
+   "correct": 5,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.notice_period_days": {
+   "predicted": 5,
+   "expected": 5,
+   "correct": 5,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.party_a": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.party_b": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.payment_terms_days": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.renewal_period_months": {
+   "predicted": 3,
+   "expected": 3,
+   "correct": 3,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract.title": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice.currency": {
+   "predicted": 46,
+   "expected": 46,
+   "correct": 46,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice.due_date": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.invoice_number": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.issue_date": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.line_items": {
+   "predicted": 114,
+   "expected": 136,
+   "correct": 111,
+   "precision": 0.974,
+   "recall": 0.816
+  },
+  "invoice.subtotal": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.supplier_name": {
+   "predicted": 46,
+   "expected": 46,
+   "correct": 46,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice.supplier_vat_id": {
+   "predicted": 46,
+   "expected": 46,
+   "correct": 46,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice.tax_amount": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.tax_rate": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "invoice.total": {
+   "predicted": 40,
+   "expected": 46,
+   "correct": 40,
+   "precision": 1.0,
+   "recall": 0.87
+  },
+  "receipt.currency": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "receipt.line_items": {
+   "predicted": 10,
+   "expected": 10,
+   "correct": 8,
+   "precision": 0.8,
+   "recall": 0.8
+  },
+  "receipt.merchant_name": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 5,
+   "precision": 0.833,
+   "recall": 0.833
+  },
+  "receipt.payment_method": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "receipt.receipt_date": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "receipt.tax_amount": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 6,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "receipt.total": {
+   "predicted": 6,
+   "expected": 6,
+   "correct": 5,
+   "precision": 0.833,
+   "recall": 0.833
+  }
+ },
+ "groups": {
+  "contract/scanned": {
+   "predicted": 19,
+   "expected": 19,
+   "correct": 19,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "contract/text": {
+   "predicted": 42,
+   "expected": 42,
+   "correct": 42,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice/held-out layout": {
+   "predicted": 18,
+   "expected": 60,
+   "correct": 18,
+   "precision": 1.0,
+   "recall": 0.3
+  },
+  "invoice/scanned": {
+   "predicted": 120,
+   "expected": 120,
+   "correct": 120,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "invoice/text": {
+   "predicted": 280,
+   "expected": 280,
+   "correct": 280,
+   "precision": 1.0,
+   "recall": 1.0
+  },
+  "receipt/scanned": {
+   "predicted": 18,
+   "expected": 18,
+   "correct": 16,
+   "precision": 0.889,
+   "recall": 0.889
+  },
+  "receipt/text": {
+   "predicted": 18,
+   "expected": 18,
+   "correct": 18,
+   "precision": 1.0,
+   "recall": 1.0
+  }
+ },
+ "documents_detail": [
+  {
+   "doc_id": "inv-01",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-02",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-03",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-04",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-05",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-06",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-07",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-08",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-09",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-10",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-11",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-12",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-13",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-14",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-15",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-16",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-17",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-18",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-19",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-20",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-21",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-22",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-23",
+   "group": "invoice/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-24",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-25",
+   "group": "invoice/text",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-26",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-27",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-28",
+   "group": "invoice/text",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-29",
+   "group": "invoice/scanned",
+   "lang": "fr",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-30",
+   "group": "invoice/scanned",
+   "lang": "fr",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-31",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-32",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-33",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-34",
+   "group": "invoice/scanned",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-35",
+   "group": "invoice/scanned",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-36",
+   "group": "invoice/scanned",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-37",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-38",
+   "group": "invoice/scanned",
+   "lang": "fr",
+   "decision": "needs_review",
+   "wrong": [
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-39",
+   "group": "invoice/held-out layout",
+   "lang": "fr",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-40",
+   "group": "invoice/held-out layout",
+   "lang": "fr",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-41",
+   "group": "invoice/held-out layout",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-42",
+   "group": "invoice/held-out layout",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-43",
+   "group": "invoice/held-out layout",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-44",
+   "group": "invoice/held-out layout",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": [
+    "invoice_number",
+    "issue_date",
+    "due_date",
+    "subtotal",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "inv-45",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "inv-46",
+   "group": "invoice/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "rcp-01",
+   "group": "receipt/text",
+   "lang": "en",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "rcp-02",
+   "group": "receipt/text",
+   "lang": "de",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "rcp-03",
+   "group": "receipt/text",
+   "lang": "fr",
+   "decision": "auto_approved",
+   "wrong": []
+  },
+  {
+   "doc_id": "rcp-04",
+   "group": "receipt/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "rcp-05",
+   "group": "receipt/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": [
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "rcp-06",
+   "group": "receipt/scanned",
+   "lang": "de",
+   "decision": "needs_review",
+   "wrong": [
+    "merchant_name",
+    "total",
+    "line_items"
+   ]
+  },
+  {
+   "doc_id": "ctr-01",
+   "group": "contract/text",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "ctr-02",
+   "group": "contract/text",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "ctr-03",
+   "group": "contract/text",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "ctr-04",
+   "group": "contract/text",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "ctr-05",
+   "group": "contract/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  },
+  {
+   "doc_id": "ctr-06",
+   "group": "contract/scanned",
+   "lang": "en",
+   "decision": "needs_review",
+   "wrong": []
+  }
+ ]
+}

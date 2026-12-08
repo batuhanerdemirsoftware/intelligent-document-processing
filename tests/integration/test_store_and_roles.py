@@ -20,9 +20,17 @@ def _add(store: Store, data: bytes, name: str = "a.pdf") -> str:
 
 
 def _result(status: str = "needs_review", doc_type: str = "invoice", **kw: Any) -> dict[str, Any]:
-    return {"status": status, "doc_type": doc_type, "language": "en", "pages": 1, "ocr": "no",
-            "extraction": {"doc_type": doc_type, "fields": {}, "items": [], "issues": []},
-            "data": {"invoice_number": "1"}, "reasons": [], **kw}
+    return {
+        "status": status,
+        "doc_type": doc_type,
+        "language": "en",
+        "pages": 1,
+        "ocr": "no",
+        "extraction": {"doc_type": doc_type, "fields": {}, "items": [], "issues": []},
+        "data": {"invoice_number": "1"},
+        "reasons": [],
+        **kw,
+    }
 
 
 def test_same_file_is_stored_once(store: Store, corpus: Path, manifest: dict[str, Any]) -> None:

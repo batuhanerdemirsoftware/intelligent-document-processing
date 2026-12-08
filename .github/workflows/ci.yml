@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"
+
+jobs:
+  lint:
+    name: Lint and types
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - run: uv sync
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+
+  test:
+    name: Tests (PostgreSQL 17, Tesseract) + eval
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cp .env.example .env
+      # Inside the dev image: the same pinned Tesseract the eval numbers were measured with.
+      - name: Unit + integration tests with branch coverage (fails under 80 %)
+        run: docker compose --profile test run --rm --build -e COVERAGE_FILE=/tmp/.coverage tests pytest --cov
+      - name: Eval on the 58-document synthetic corpus (must reproduce eval/report.json)
+        run: |
+          docker compose --profile test run --rm --no-deps tests sh -c \
+            "idp generate /tmp/corpus && idp eval /tmp/corpus --out /tmp/eval --llm mock --max-wrong-auto 0 \
+             && python scripts/eval_check.py eval/report.json /tmp/eval/report.json"
+      - if: always()
+        run: docker compose --profile test down -v
+
+  security:
+    name: Secret scan & dependency audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # scan the full history, not just the last commit
+      - name: gitleaks (full git history)
+        run: >-
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --verbose --exit-code 1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: pip-audit (runtime dependencies, from the lock file)
+        run: |
+          uv export --no-dev --no-emit-project --format requirements-txt > /tmp/requirements.txt
+          uv run --only-group dev pip-audit --strict --require-hashes --disable-pip -r /tmp/requirements.txt
+
+  compose-smoke:
+    name: docker compose smoke test (fresh stack, demo set end to end)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cp .env.example .env
+      - run: docker compose up -d --build --wait
+      - name: Every service reports healthy
+        run: |
+          curl -fsS localhost:8400/health | jq -e '.status == "ok"'
+          curl -fsS localhost:8401/health | jq -e '.status == "ok"'
+      - name: The demo set is read; clean invoices are booked in the accounting mock
+        run: |
+          docker compose run --rm cli seed
+          for i in $(seq 1 60); do
+            q=$(curl -fsS localhost:8400/health | jq '((.queue.queued // 0) + (.queue.processing // 0))')
+            [ "$q" = "0" ] && break; sleep 2
+          done
+          curl -fsS localhost:8400/health | jq -e '.queue.needs_review >= 8'
+          for i in $(seq 1 30); do
+            n=$(curl -fsS localhost:8401/api/v1/bills -H 'Authorization: Bearer change-me-accounting-token' | jq '.results | length')
+            [ "$n" -ge 3 ] && break; sleep 2
+          done
+          test "$n" -ge 3
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose down -v
+
+  e2e:
+    name: End-to-end (app + worker + accounting mock + fault injection)
+    runs-on: ubuntu-24.04
+    needs: compose-smoke
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cp .env.example .env
+      - run: ACCOUNTING_FAULT_INJECTION=true RETRY_BASE_SECONDS=2 docker compose up -d --build --wait
+      - run: docker compose --profile test run --rm --build e2e
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        run: docker compose --profile test down -v

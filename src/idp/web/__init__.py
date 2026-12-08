@@ -1,4 +1,7 @@
-"""Shared web plumbing for the review app and the mock accounting UI: security headers, body limits, templates, static."""
+"""Shared web plumbing for the review app and the mock ledger.
+
+Security headers, body limits, templates and static files.
+"""
 
 from __future__ import annotations
 

@@ -245,8 +245,13 @@ def _supplier(ex: Extraction, master: SupplierMaster) -> None:
         )
 
 
-LABELS = {"supplier_vat_id": "Supplier VAT ID", "party_a": "Party A", "party_b": "Party B",
-          "tax_rate": "Tax rate (%)", "auto_renewal": "Renews automatically"}
+LABELS = {
+    "supplier_vat_id": "Supplier VAT ID",
+    "party_a": "Party A",
+    "party_b": "Party B",
+    "tax_rate": "Tax rate (%)",
+    "auto_renewal": "Renews automatically",
+}
 
 
 def label_of(name: str) -> str:

@@ -33,17 +33,29 @@ class Sheets:
         return f"sheet#{row[0]}"
 
 
-def make(store: Store, master: SupplierMaster, accounting: TestClient | None = None,
-         sheets: Any = None, **kw: Any) -> Worker:
-    transport = accounting._transport if accounting else httpx.MockTransport(  # noqa: SLF001
-        lambda r: httpx.Response(201, json={"id": "BILL-X"}))
+def make(
+    store: Store,
+    master: SupplierMaster,
+    accounting: TestClient | None = None,
+    sheets: Any = None,
+    **kw: Any,
+) -> Worker:
+    transport = (
+        accounting._transport
+        if accounting
+        else httpx.MockTransport(lambda r: httpx.Response(201, json={"id": "BILL-X"}))
+    )
     client = AccountingClient("http://testserver", ACCT_TOKEN, httpx.Client(transport=transport))
     return Worker(store, settings(**kw), master, MockProvider(), client, sheets or Sheets())
 
 
 def test_auto_approved_invoice_is_booked_and_written(
-    store: Store, master: SupplierMaster, accounting: TestClient, corpus: Path,
-    manifest: dict[str, Any], tmp_path: Path,
+    store: Store,
+    master: SupplierMaster,
+    accounting: TestClient,
+    corpus: Path,
+    manifest: dict[str, Any],
+    tmp_path: Path,
 ) -> None:
     doc_id, _ = store.add(check(file_bytes(corpus, manifest, "inv-01")), "inv-01.pdf", "t")
     w = make(store, master, accounting, FileSheets(tmp_path))
@@ -53,7 +65,9 @@ def test_auto_approved_invoice_is_booked_and_written(
         pass
     assert store.get(doc_id)["status"] == "exported"
     assert {e["external_id"] for e in store.exports_of(doc_id)} == {
-        "BILL-00001", f"invoices.csv#{doc_id}"}
+        "BILL-00001",
+        f"invoices.csv#{doc_id}",
+    }
     assert (tmp_path / "documents.xlsx").exists()
     assert not w.process_one() and not w.export_one()
 
@@ -78,7 +92,10 @@ def test_unreadable_file_fails_permanently(store: Store, master: SupplierMaster)
 
 
 def test_crash_is_retried_with_backoff(
-    store: Store, master: SupplierMaster, corpus: Path, manifest: dict[str, Any],
+    store: Store,
+    master: SupplierMaster,
+    corpus: Path,
+    manifest: dict[str, Any],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     doc_id, _ = store.add(check(file_bytes(corpus, manifest, "inv-02")), "inv-02.pdf", "t")
@@ -94,8 +111,9 @@ def test_crash_is_retried_with_backoff(
     assert "tesseract crashed" in doc["last_error"]
 
 
-def test_llm_budget_is_respected(store: Store, master: SupplierMaster, corpus: Path,
-                                 manifest: dict[str, Any]) -> None:
+def test_llm_budget_is_respected(
+    store: Store, master: SupplierMaster, corpus: Path, manifest: dict[str, Any]
+) -> None:
     from idp.llm.extract import LlmCall
 
     store.record_llm("x", LlmCall("mock", "m", [], 1000, 0, True))
@@ -126,7 +144,10 @@ def test_export_errors_retry_then_park(
 
 
 def test_unknown_vendor_is_parked_not_retried(
-    store: Store, master: SupplierMaster, accounting: TestClient, corpus: Path,
+    store: Store,
+    master: SupplierMaster,
+    accounting: TestClient,
+    corpus: Path,
     manifest: dict[str, Any],
 ) -> None:
     doc_id, _ = store.add(check(file_bytes(corpus, manifest, "inv-25")), "inv-25.pdf", "t")
@@ -146,8 +167,9 @@ def test_sheets_backend_choice(tmp_path: Path) -> None:
         sheets_backend(settings(sheet_backend="google", google_service_account_file=None))
 
 
-def test_run_loop_stops_on_signal(store: Store, master: SupplierMaster,
-                                  monkeypatch: pytest.MonkeyPatch) -> None:
+def test_run_loop_stops_on_signal(
+    store: Store, master: SupplierMaster, monkeypatch: pytest.MonkeyPatch
+) -> None:
     w = make(store, master, worker_poll_seconds=0.01)
     calls = {"n": 0}
 

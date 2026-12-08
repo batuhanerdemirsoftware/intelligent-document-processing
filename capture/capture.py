@@ -140,15 +140,23 @@ def gif(out: Path) -> None:
     """The wow moment first: a scanned invoice, the uncertain field lit up, fixed, booked."""
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         browser = pw.chromium.launch()
+        setup = _context(browser, viewport={"width": 1280, "height": 800})
+        page = setup.new_page()
+        _login(page)  # before recording: the GIF opens on the review screen
+        page.goto(f"{APP}/?tab=review", wait_until="networkidle")
+        href = page.locator("a.doc-link", has_text="inv-29-scan.pdf").first.get_attribute("href")
+        page.goto(f"{APP}{href}", wait_until="networkidle")  # renders and caches the page image
+        state = setup.storage_state()
+        setup.close()
         context = _context(
             browser,
             viewport={"width": 1280, "height": 800},
             record_video_dir=tmp,
             record_video_size={"width": 1280, "height": 800},
+            storage_state=state,
         )
         page = context.new_page()
-        _login(page)
-        _open(page, "inv-29-scan.pdf", tab="review")
+        page.goto(f"{APP}{href}", wait_until="networkidle")
         page.wait_for_timeout(1200)
         box = page.locator("input#v-invoice_number")
         box.click()
@@ -160,11 +168,17 @@ def gif(out: Path) -> None:
         page.wait_for_timeout(1500)
         page.locator("button[name=action][value=approve]").hover()
         page.wait_for_timeout(600)
+        number = page.locator("input#v-invoice_number").input_value()
         page.locator("button[name=action][value=approve]").click()
         page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(5000)  # the worker books the bill
-        page.goto(f"{LEDGER}/", wait_until="networkidle")
-        page.wait_for_timeout(3500)
+        page.wait_for_timeout(1200)
+        for _ in range(20):  # the worker books the bill within a few seconds
+            page.goto(f"{LEDGER}/", wait_until="networkidle")
+            if page.get_by_text(number).count():
+                break
+            page.wait_for_timeout(700)
+        page.get_by_text(number).first.evaluate("e => e.closest('tr').classList.add('fresh')")
+        page.wait_for_timeout(4000)
         video = page.video
         context.close()
         browser.close()
@@ -177,12 +191,22 @@ def _to_gif(webm: Path, tmp: Path, target: Path) -> None:
     palette = tmp / "palette.png"
     scale = "fps=12,scale=1024:-1:flags=lanczos"
     base = [FFMPEG, "-y", "-loglevel", "error"]
+    trim = ["-ss", "0.6", "-t", "19"]  # skip the first frames while the browser paints
     subprocess.run(
-        [*base, "-t", "20", "-i", str(webm), "-vf", f"{scale},palettegen", str(palette)], check=True
+        [*base, *trim, "-i", str(webm), "-vf", f"{scale},palettegen", str(palette)], check=True
     )
     subprocess.run(
-        [*base, "-t", "20", "-i", str(webm), "-i", str(palette), "-lavfi",
-         f"{scale}[x];[x][1:v]paletteuse=dither=sierra2_4a", str(target)],
+        [
+            *base,
+            *trim,
+            "-i",
+            str(webm),
+            "-i",
+            str(palette),
+            "-lavfi",
+            f"{scale}[x];[x][1:v]paletteuse=dither=sierra2_4a",
+            str(target),
+        ],
         check=True,
     )
 

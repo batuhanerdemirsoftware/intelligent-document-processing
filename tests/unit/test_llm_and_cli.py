@@ -23,8 +23,13 @@ PROMPT = Prompt("system", "<document>x</document>")
 
 
 def _gemini(handler: Any) -> GeminiProvider:
-    return GeminiProvider("key", "gemini-test", "http://gemini", 5,
-                          client=httpx.Client(transport=httpx.MockTransport(handler)))
+    return GeminiProvider(
+        "key",
+        "gemini-test",
+        "http://gemini",
+        5,
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
 
 
 def test_gemini_sends_json_mode_and_reads_usage() -> None:
@@ -32,10 +37,13 @@ def test_gemini_sends_json_mode_and_reads_usage() -> None:
         body = json.loads(request.content)
         assert request.headers["x-goog-api-key"] == "key"
         assert body["generationConfig"]["responseMimeType"] == "application/json"
-        return httpx.Response(200, json={
-            "candidates": [{"content": {"parts": [{"text": "{\"total\": \"1\"}"}]}}],
-            "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 3},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": '{"total": "1"}'}]}}],
+                "usageMetadata": {"promptTokenCount": 12, "candidatesTokenCount": 3},
+            },
+        )
 
     out = _gemini(handler).complete(PROMPT)
     assert (out.text, out.input_tokens, out.output_tokens) == ('{"total": "1"}', 12, 3)
@@ -43,8 +51,12 @@ def test_gemini_sends_json_mode_and_reads_usage() -> None:
 
 @pytest.mark.parametrize(
     ("response", "transient"),
-    [(httpx.Response(429), True), (httpx.Response(500), True), (httpx.Response(400), False),
-     (httpx.Response(200, json={"candidates": []}), False)],
+    [
+        (httpx.Response(429), True),
+        (httpx.Response(500), True),
+        (httpx.Response(400), False),
+        (httpx.Response(200, json={"candidates": []}), False),
+    ],
 )
 def test_gemini_errors(response: httpx.Response, transient: bool) -> None:
     with pytest.raises(LlmError) as err:
@@ -89,12 +101,14 @@ def test_eval_on_the_demo_set(corpus: Path, tmp_path: Path) -> None:
 
 def test_cli_generate_and_eval_gate(tmp_path: Path, corpus: Path) -> None:
     runner = CliRunner()
-    result = runner.invoke(app, ["eval", str(corpus), "--out", str(tmp_path), "--llm", "none",
-                                 "--min-recall", "0.5"])
+    result = runner.invoke(
+        app, ["eval", str(corpus), "--out", str(tmp_path), "--llm", "none", "--min-recall", "0.5"]
+    )
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["auto_approved_but_wrong"] == 0
-    failed = runner.invoke(app, ["eval", str(corpus), "--out", str(tmp_path), "--llm", "none",
-                                 "--min-recall", "0.999"])
+    failed = runner.invoke(
+        app, ["eval", str(corpus), "--out", str(tmp_path), "--llm", "none", "--min-recall", "0.999"]
+    )
     assert failed.exit_code == 1
 
 

@@ -16,7 +16,9 @@ app = typer.Typer(help="Intelligent document processing: tools and services.", n
 @app.command()
 def generate(
     out: Annotated[Path, typer.Argument(help="Folder for the documents and manifest.json")],
-    seed: Annotated[int, typer.Option(help="Random seed (the same seed gives the same files)")] = 2026,
+    seed: Annotated[
+        int, typer.Option(help="Random seed (the same seed gives the same files)")
+    ] = 2026,
     demo: Annotated[bool, typer.Option(help="Only the 14 documents used in the demo")] = False,
 ) -> None:
     """Generate synthetic invoices, receipts and contracts with their ground truth."""
@@ -41,12 +43,22 @@ def evaluate(
     from idp.evaluation import run, write
     from idp.llm.factory import build
 
-    settings = AppSettings(llm_provider=llm)  # type: ignore[arg-type]
+    settings = AppSettings(llm_provider=llm)
     report = run(corpus, build(settings), settings.supplier_master_csv)
     write(report, out)
     data = report.to_json()
-    summary = {k: data[k] for k in ("provider", "documents", "doc_type_accuracy", "overall",
-                                     "auto_approved", "auto_approved_but_wrong", "flags_caught")}
+    summary = {
+        k: data[k]
+        for k in (
+            "provider",
+            "documents",
+            "doc_type_accuracy",
+            "overall",
+            "auto_approved",
+            "auto_approved_but_wrong",
+            "flags_caught",
+        )
+    }
     typer.echo(json.dumps(summary, indent=1))
     recall = data["overall"]["recall"] or 0.0
     if recall < min_recall or data["auto_approved_but_wrong_rate"] > max_wrong_auto:
@@ -74,7 +86,9 @@ def worker() -> None:
         settings=s,
         master=SupplierMaster.from_csv(s.supplier_master_csv),
         llm=build(s),
-        accounting=AccountingClient(s.accounting_base_url, s.accounting_api_token.get_secret_value()),
+        accounting=AccountingClient(
+            s.accounting_base_url, s.accounting_api_token.get_secret_value()
+        ),
         sheets=sheets_backend(s),
     ).run()
 

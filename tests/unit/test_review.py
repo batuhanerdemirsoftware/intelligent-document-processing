@@ -22,8 +22,11 @@ from tests.conftest import BUYER
         ("notice_period_days", "90", 90),
         ("auto_renewal", "yes", True),
         ("auto_renewal", "false", False),
-        ("clauses", "confidentiality, data_protection, confidentiality",
-         ["confidentiality", "data_protection"]),
+        (
+            "clauses",
+            "confidentiality, data_protection, confidentiality",
+            ["confidentiality", "data_protection"],
+        ),
         ("currency", "gbp", "GBP"),
         ("payment_method", "Card", "card"),
         ("invoice_number", " INV-1 ", "INV-1"),
@@ -37,8 +40,14 @@ def test_parse_input(name: str, text: str, value: Any) -> None:
 
 @pytest.mark.parametrize(
     ("name", "text"),
-    [("issue_date", "someday"), ("total", "lots"), ("notice_period_days", "ninety"),
-     ("auto_renewal", "maybe"), ("currency", "JPY"), ("payment_method", "barter")],
+    [
+        ("issue_date", "someday"),
+        ("total", "lots"),
+        ("notice_period_days", "ninety"),
+        ("auto_renewal", "maybe"),
+        ("currency", "JPY"),
+        ("payment_method", "barter"),
+    ],
 )
 def test_parse_input_rejects(name: str, text: str) -> None:
     with pytest.raises(EditError):
@@ -55,9 +64,9 @@ def test_json_round_trip_and_edit_fixes_the_line(
     codes = {i.code for i in ex.issues}
     assert "line_mismatch" in codes
     # the planted error: 9 x 129.00 is 1161.00, the invoice prints 1171.00 (and sums it)
-    old, new, conf = apply_edit(ex, "items.0.amount", "1161.00")
+    old, new, _conf = apply_edit(ex, "items.0.amount", "1161.00")
     assert (old, new) == (Decimal("1171.00"), Decimal("1161.00"))
-    data, decision, reasons = revalidate(ex, master=master)
+    _data, decision, _reasons = revalidate(ex, master=master)
     codes = {i.code for i in ex.issues}
     assert "line_mismatch" not in codes
     assert "lines_vs_subtotal" in codes  # the subtotal still disagrees: a person must decide
@@ -98,7 +107,7 @@ def test_edit_guards(docs: dict[str, Document], master: SupplierMaster) -> None:
         apply_edit(ex, "items.99.amount", "1")
     with pytest.raises(EditError, match="no such line"):
         apply_edit(ex, "items.0.colour", "1")
-    old, new, _ = apply_edit(ex, "items.0.description", "  New text ")
+    _, new, _ = apply_edit(ex, "items.0.description", "  New text ")
     assert new == "New text"
     _, new_total, _ = apply_edit(ex, "due_date", "")
     assert new_total is None

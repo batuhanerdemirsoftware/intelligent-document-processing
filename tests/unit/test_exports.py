@@ -15,15 +15,23 @@ from idp.export.rows import row, safe_cell
 from idp.export.sheets import FileSheets, GoogleSheets
 
 INVOICE = {
-    "invoice_number": "INV-1", "supplier_name": "Kessler Druck GmbH", "supplier_vat_id": "DE1",
-    "issue_date": "2026-07-05", "due_date": None, "currency": "EUR", "subtotal": "100.00",
-    "tax_rate": "19", "tax_amount": "19.00", "total": "119.00",
-    "line_items": [{"description": "Flyer", "quantity": "1", "unit_price": "100.00",
-                    "amount": "100.00"}],
+    "invoice_number": "INV-1",
+    "supplier_name": "Kessler Druck GmbH",
+    "supplier_vat_id": "DE1",
+    "issue_date": "2026-07-05",
+    "due_date": None,
+    "currency": "EUR",
+    "subtotal": "100.00",
+    "tax_rate": "19",
+    "tax_amount": "19.00",
+    "total": "119.00",
+    "line_items": [
+        {"description": "Flyer", "quantity": "1", "unit_price": "100.00", "amount": "100.00"}
+    ],
 }
 
 
-@pytest.mark.parametrize("value", ["=HYPERLINK(\"x\")", "+1", "-2", "@SUM(A1)"])
+@pytest.mark.parametrize("value", ['=HYPERLINK("x")', "+1", "-2", "@SUM(A1)"])
 def test_formula_like_cells_are_quoted(value: str) -> None:
     assert safe_cell(value) == "'" + value
 
@@ -59,7 +67,9 @@ def test_file_sheets_disk_error_is_retryable(tmp_path: Path) -> None:
 
 
 def _accounting(handler: Any) -> AccountingClient:
-    return AccountingClient("http://acct", "tok", httpx.Client(transport=httpx.MockTransport(handler)))
+    return AccountingClient(
+        "http://acct", "tok", httpx.Client(transport=httpx.MockTransport(handler))
+    )
 
 
 def test_accounting_posts_with_idempotency_key() -> None:
@@ -108,14 +118,22 @@ def service_account(tmp_path: Path) -> Path:
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pem = key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption(),
     ).decode()
     path = tmp_path / "sa.json"
-    path.write_text(json.dumps({
-        "type": "service_account", "client_email": "idp@test-project.iam.example",
-        "private_key": pem, "private_key_id": "k1", "token_uri": "https://oauth2.example/token",
-    }))
+    path.write_text(
+        json.dumps(
+            {
+                "type": "service_account",
+                "client_email": "idp@test-project.iam.example",
+                "private_key": pem,
+                "private_key_id": "k1",
+                "token_uri": "https://oauth2.example/token",
+            }
+        )
+    )
     return path
 
 
@@ -144,8 +162,9 @@ class FakeGoogle:
 
 def test_google_sheets_append_is_idempotent(service_account: Path) -> None:
     fake = FakeGoogle()
-    sheets = GoogleSheets("sheet1", service_account,
-                          client=httpx.Client(transport=httpx.MockTransport(fake)))
+    sheets = GoogleSheets(
+        "sheet1", service_account, client=httpx.Client(transport=httpx.MockTransport(fake))
+    )
     r = row("invoice", "doc_1", INVOICE, "auto")
     assert sheets.append("invoice", r) == "Invoices#doc_1"
     sheets.append("invoice", r)
@@ -157,8 +176,9 @@ def test_google_sheets_append_is_idempotent(service_account: Path) -> None:
 def test_google_sheets_errors(service_account: Path, status: int, permanent: bool) -> None:
     fake = FakeGoogle()
     fake.fail_with = status
-    sheets = GoogleSheets("sheet1", service_account,
-                          client=httpx.Client(transport=httpx.MockTransport(fake)))
+    sheets = GoogleSheets(
+        "sheet1", service_account, client=httpx.Client(transport=httpx.MockTransport(fake))
+    )
     with pytest.raises(ExportError) as err:
         sheets.append("invoice", row("invoice", "d", INVOICE, "a"))
     assert isinstance(err.value, PermanentExportError) is permanent
@@ -173,6 +193,8 @@ def test_google_sheets_network_error(service_account: Path) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow")
 
-    sheets = GoogleSheets("s", service_account, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    sheets = GoogleSheets(
+        "s", service_account, client=httpx.Client(transport=httpx.MockTransport(handler))
+    )
     with pytest.raises(ExportError):
         sheets.append("invoice", row("invoice", "d", INVOICE, "a"))

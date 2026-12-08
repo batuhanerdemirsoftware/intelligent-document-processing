@@ -161,8 +161,20 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
         # text, scanned, held-out layout, unknown supplier, arithmetic error, a duplicate
         # (inv-45 re-sends inv-04), a photographed receipt and a scanned contract
         keep = {
-            "inv-01", "inv-02", "inv-04", "inv-25", "inv-27", "inv-29", "inv-30", "inv-39",
-            "inv-43", "inv-45", "rcp-01", "rcp-04", "ctr-01", "ctr-05",
+            "inv-01",
+            "inv-02",
+            "inv-04",
+            "inv-25",
+            "inv-27",
+            "inv-29",
+            "inv-30",
+            "inv-39",
+            "inv-43",
+            "inv-45",
+            "rcp-01",
+            "rcp-04",
+            "ctr-01",
+            "ctr-05",
         }
         for item in items:
             if item.doc_id not in keep:

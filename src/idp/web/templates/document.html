@@ -16,7 +16,7 @@
     {% else %}
       {% for n in range(1, page_count + 1) %}
       <figure class="page" id="page-{{ n }}">
-        <img src="/documents/{{ doc.id }}/pages/{{ n }}.png" alt="Page {{ n }} of {{ doc.filename }}" loading="{{ 'eager' if n == 1 else 'lazy' }}">
+        <img src="/documents/{{ doc.id }}/pages/{{ n }}.png" alt="Page {{ n }} of {{ doc.filename }}" width="1000" height="{{ heights[n - 1] if heights|length >= n else 1414 }}" loading="{{ 'eager' if n == 1 else 'lazy' }}">
         <svg class="boxes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
           {% for b in boxes if b.page == n %}
           <rect class="hl {{ b.level }}" data-field="{{ b.name }}" x="{{ (b.box[0] * 1000 - 4)|round(1) }}" y="{{ (b.box[1] * 1000 - 3)|round(1) }}" width="{{ ((b.box[2] - b.box[0]) * 1000 + 8)|round(1) }}" height="{{ ((b.box[3] - b.box[1]) * 1000 + 6)|round(1) }}" rx="3"/>
@@ -44,9 +44,9 @@
     {% if doc.duplicate_of %}
     <div class="callout bad">{{ icon("alert") }}<div><strong>Possible duplicate.</strong><p>Same supplier and invoice number as <a href="/documents/{{ doc.duplicate_of }}">an earlier document</a>. Paying it twice is the risk: reject unless it is a corrected copy.</p></div></div>
     {% endif %}
-    {% if issues %}
+    {% if issues|rejectattr("code", "equalto", "duplicate")|list or (issues and not doc.duplicate_of) %}
     <ul class="issues">
-      {% for i in issues %}<li class="{{ i.severity }}">{{ icon("alert" if i.severity == "error" else "alert", 15) }}<span>{{ i.message }}</span></li>{% endfor %}
+      {% for i in issues if not (i.code == "duplicate" and doc.duplicate_of) %}<li class="{{ i.severity }}">{{ icon("alert" if i.severity == "error" else "alert", 15) }}<span>{{ i.message }}</span></li>{% endfor %}
     </ul>
     {% endif %}
 

@@ -20,7 +20,8 @@ from sqlalchemy import (
     insert,
     select,
 )
-from sqlalchemy.dialects.postgresql import JSONB, insert as pg_insert
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 metadata = MetaData(schema="acct")
 bills = Table(
@@ -44,7 +45,7 @@ idempotency = Table(
 
 
 class DuplicateBillError(Exception):
-    """This vendor's invoice number is already booked (under another key)."""
+    """Raised when the vendor's invoice number is already booked under another key."""
 
 
 class KeyReusedError(Exception):
@@ -75,9 +76,7 @@ class AccountingStore:
         """Create the tables (the mock owns its schema)."""
         metadata.create_all(self.engine)
 
-    def create_bill(
-        self, key: str, vendor_id: str, payload: dict[str, Any]
-    ) -> Stored:
+    def create_bill(self, key: str, vendor_id: str, payload: dict[str, Any]) -> Stored:
         """Book a bill once per key; a retry with the same key and body gets the same answer."""
         digest = fingerprint(payload)
         with self.engine.begin() as conn:
@@ -98,13 +97,20 @@ class AccountingStore:
                 raise DuplicateBillError(booked)
             bill_id = conn.execute(
                 insert(bills)
-                .values(number="pending-" + digest[:16] + key[:40], vendor_id=vendor_id, body=payload)
+                .values(
+                    number="pending-" + digest[:16] + key[:40], vendor_id=vendor_id, body=payload
+                )
                 .returning(bills.c.id)
             ).scalar_one()
             number = f"BILL-{bill_id:05d}"
             conn.execute(bills.update().where(bills.c.id == bill_id).values(number=number))
-            body = {"id": number, "status": "booked", "vendor_id": vendor_id,
-                    "gross_amount": payload["gross_amount"], "currency": payload["currency"]}
+            body = {
+                "id": number,
+                "status": "booked",
+                "vendor_id": vendor_id,
+                "gross_amount": payload["gross_amount"],
+                "currency": payload["currency"],
+            }
             conn.execute(
                 pg_insert(idempotency).values(
                     key=key, request_sha256=digest, status=201, response=body
@@ -119,6 +125,6 @@ class AccountingStore:
             return [dict(r._mapping) for r in rows]
 
     def count(self) -> int:
-        """Number of bills."""
+        """Return the number of bills."""
         with self.engine.connect() as conn:
             return int(conn.execute(select(func.count()).select_from(bills)).scalar_one())

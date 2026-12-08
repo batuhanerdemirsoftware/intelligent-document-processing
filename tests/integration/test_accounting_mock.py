@@ -11,9 +11,15 @@ AUTH = {"Authorization": f"Bearer {ACCT_TOKEN}"}
 
 def bill(**kw: Any) -> dict[str, Any]:
     return {
-        "external_ref": "doc_1", "supplier_id": "SUP-002", "supplier_name": "Kessler Druck GmbH",
-        "invoice_number": "F2026-1", "issue_date": "2026-07-05", "currency": "EUR",
-        "net_amount": "100.00", "tax_amount": "19.00", "gross_amount": "119.00",
+        "external_ref": "doc_1",
+        "supplier_id": "SUP-002",
+        "supplier_name": "Kessler Druck GmbH",
+        "invoice_number": "F2026-1",
+        "issue_date": "2026-07-05",
+        "currency": "EUR",
+        "net_amount": "100.00",
+        "tax_amount": "19.00",
+        "gross_amount": "119.00",
         "lines": [{"description": "Flyer", "quantity": "1", "unit_price": "100", "amount": "100"}],
     } | kw
 
@@ -54,10 +60,18 @@ def test_validation(accounting: TestClient) -> None:
 
 
 def test_auth_faults_health_and_ledger(accounting: TestClient) -> None:
-    assert accounting.post("/api/v1/bills", json=bill(),
-                           headers={"Idempotency-Key": "k" * 10}).status_code == 401
-    assert accounting.post("/__admin/faults", json={"count": 1, "status": 503},
-                           headers=AUTH).status_code == 200
+    assert (
+        accounting.post(
+            "/api/v1/bills", json=bill(), headers={"Idempotency-Key": "k" * 10}
+        ).status_code
+        == 401
+    )
+    assert (
+        accounting.post(
+            "/__admin/faults", json={"count": 1, "status": 503}, headers=AUTH
+        ).status_code
+        == 200
+    )
     assert post(accounting, bill()).status_code == 503
     assert post(accounting, bill()).status_code == 201
     assert accounting.get("/health").json() == {"status": "ok", "database": "ok"}
