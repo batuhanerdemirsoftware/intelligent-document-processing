@@ -1,0 +1,101 @@
+[project]
+name = "intelligent-document-processing"
+version = "0.1.0"
+description = "Invoices, receipts and contracts (PDF or scan) in, validated structured data out, with a human review step for low-confidence fields."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.14",
+    "fastapi>=0.115",
+    "google-auth>=2.36",
+    "httpx>=0.28",
+    "itsdangerous>=2.2",
+    "jinja2>=3.1",
+    "openpyxl>=3.1",
+    "pdfplumber>=0.11",
+    "pillow>=11.0",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "pypdfium2>=4.30",
+    "pytesseract>=0.3.13",
+    "python-multipart>=0.0.18",
+    "rapidfuzz>=3.10",
+    "reportlab>=4.2",
+    "sqlalchemy>=2.0.36",
+    "structlog>=24.4",
+    "typer>=0.15",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pip-audit>=2.7",
+    "pytest>=8.3",
+    "pytest-cov>=6.0",
+    "ruff>=0.8",
+    "types-openpyxl>=3.1",
+]
+
+[project.scripts]
+idp = "idp.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/idp"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "N", "C4", "PTH", "D"]
+ignore = ["D100", "D104", "D105", "D107", "D203", "D213", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["idp", "tests"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S107", "S311", "D", "S608"]
+"migrations/**" = ["D", "S608"]
+"capture/**" = ["D", "S"]
+"scripts/**" = ["D"]
+"src/idp/synth/**" = ["S311"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["src/idp"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pdfplumber.*", "pytesseract.*", "reportlab.*", "pypdfium2.*", "google.*", "rapidfuzz.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers -m 'not e2e'"
+markers = [
+    "e2e: drives the running docker compose stack; run with -m e2e",
+]
+
+[tool.coverage.run]
+source = ["idp"]
+branch = true
+omit = ["src/idp/synth/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.uv]
+# Supply-chain cooldown: never resolve releases younger than this date. Bump deliberately.
+exclude-newer = "2026-11-30T00:00:00Z"
