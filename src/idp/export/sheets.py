@@ -64,8 +64,10 @@ class FileSheets:
         if "Sheet" in wb.sheetnames and len(wb.sheetnames) == 1:
             wb.remove(wb["Sheet"])
         title = SHEETS[doc_type]
-        ws = wb[title] if title in wb.sheetnames else wb.create_sheet(title)
-        if ws.max_row == 1 and ws.cell(1, 1).value is None:
+        if title in wb.sheetnames:
+            ws = wb[title]
+        else:
+            ws = wb.create_sheet(title)
             ws.append(COLUMNS[doc_type])
         if row[0] not in {c.value for c in ws["A"]}:
             ws.append(row)

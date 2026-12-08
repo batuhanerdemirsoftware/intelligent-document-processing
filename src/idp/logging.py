@@ -69,6 +69,7 @@ def configure_logging(level: str = "INFO", fmt: str = "json") -> None:
         named = logging.getLogger(name)
         named.handlers = []  # uvicorn installs its own plain-text handlers: use ours
         named.propagate = True
+        named.disabled = False  # alembic's fileConfig may have disabled it
 
     structlog.configure(
         processors=[*pre_chain, *final_chain],

@@ -8,6 +8,7 @@ kept for the reviewer but with low confidence, so they can never be auto-approve
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -19,7 +20,7 @@ from rapidfuzz import fuzz
 from idp.extraction.parse import find_amounts, find_dates, fold
 from idp.extraction.result import Extraction, Field, Issue
 from idp.extraction.textindex import TextIndex
-from idp.llm.base import Completion, LlmError, Prompt, Provider
+from idp.llm.base import Completion, LlmError, Prompt, Provider, TransientLlmError
 
 GROUNDED = 0.75
 UNGROUNDED = 0.3
@@ -95,6 +96,21 @@ def build_prompt(text: str, fields: list[str]) -> Prompt:
     return Prompt(system=system, user=f"<document>\n{clean}\n</document>")
 
 
+BACKOFF_SECONDS = (1.0, 4.0)  # waits before the 2nd and 3rd try of a rate-limited call
+
+
+def _complete(provider: Provider, prompt: Prompt) -> Completion:
+    """Call the provider; retry rate limits and outages with backoff, then give up."""
+    for wait in (*BACKOFF_SECONDS, None):
+        try:
+            return provider.complete(prompt)
+        except TransientLlmError:
+            if wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def ask(provider: Provider, text: str, fields: list[str]) -> tuple[_Answer | None, LlmCall]:
     """One call, one retry on an invalid answer; never raises for model output problems."""
     prompt = build_prompt(text, fields)
@@ -103,7 +119,7 @@ def ask(provider: Provider, text: str, fields: list[str]) -> tuple[_Answer | Non
     model = provider.name
     for _ in range(2):
         try:
-            completion: Completion = provider.complete(prompt)
+            completion: Completion = _complete(provider, prompt)
         except LlmError as exc:
             return None, LlmCall(provider.name, model, fields, spent_in, spent_out, False, str(exc))
         spent_in += completion.input_tokens

@@ -119,7 +119,7 @@ def skew_angle(gray: Image.Image) -> float:
 
     def sharpness(angle: float) -> float:
         rows = ink.rotate(angle, resample=Image.Resampling.BILINEAR).resize((1, ink.height))
-        values = list(rows.getdata())
+        values = list(rows.tobytes())  # mode "L": one byte per pixel
         mean = sum(values) / len(values)
         return float(sum((v - mean) ** 2 for v in values))
 
