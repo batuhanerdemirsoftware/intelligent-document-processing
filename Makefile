@@ -17,7 +17,8 @@ e2e:           ## end-to-end against the running stack, with fault injection and
 	docker compose --profile test run --rm --build e2e
 
 lint:          ## ruff + mypy --strict
-	docker compose --profile test run --rm --no-deps tests sh -c \
+	docker compose --profile test build tests
+	docker run --rm --entrypoint sh -v "$(PWD):/app" -w /app idp:dev -c \
 	  "ruff format --check . && ruff check . && mypy"
 
 eval:          ## regenerate the 58-document corpus and the field-level eval (eval/report.*)
@@ -25,7 +26,8 @@ eval:          ## regenerate the 58-document corpus and the field-level eval (ev
 	  sh -c "idp generate /tmp/corpus && idp eval /tmp/corpus --out eval --llm mock"
 
 audit:         ## known-vulnerability scan of the locked runtime dependencies
-	docker compose --profile test run --rm --no-deps tests sh -c \
+	docker compose --profile test build tests
+	docker run --rm --entrypoint sh -v "$(PWD):/app" -w /app idp:dev -c \
 	  "uv export --no-dev --no-emit-project --format requirements-txt > /tmp/r.txt && pip-audit --strict --require-hashes --disable-pip -r /tmp/r.txt"
 
 secrets:       ## gitleaks over the whole git history
