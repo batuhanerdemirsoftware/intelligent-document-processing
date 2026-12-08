@@ -29,9 +29,13 @@ class MockProvider:
         answer: dict[str, object] = {}
         if "doc_type" in wanted:
             lowered = text.lower()
-            answer["doc_type"] = ("contract" if "agreement" in lowered or "vertrag" in lowered
-                                  else "receipt" if "thank" in lowered or "danke" in lowered
-                                  else "invoice")
+            answer["doc_type"] = (
+                "contract"
+                if "agreement" in lowered or "vertrag" in lowered
+                else "receipt"
+                if "thank" in lowered or "danke" in lowered
+                else "invoice"
+            )
         dates = [d.isoformat() for d, _ in find_dates(text)]
         amounts = [str(a) for a, _ in find_amounts(text)]
         lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
@@ -50,11 +54,15 @@ class MockProvider:
             if name in guesses and name not in answer:
                 answer[name] = guesses[name]
         body = json.dumps(answer)
-        return Completion(body, estimate_tokens(prompt.system + prompt.user),
-                          estimate_tokens(body), self.model)
+        return Completion(
+            body, estimate_tokens(prompt.system + prompt.user), estimate_tokens(body), self.model
+        )
 
 
 def _number(text: str) -> str | None:
-    m = re.search(r"(?:invoice|rechnung|facture)\D{0,20}?([A-Z]{0,3}-?\d{4}-\d{3,4}|\d{6})", text,
-                  re.IGNORECASE)
+    m = re.search(
+        r"(?:invoice|rechnung|facture)\D{0,20}?([A-Z]{0,3}-?\d{4}-\d{3,4}|\d{6})",
+        text,
+        re.IGNORECASE,
+    )
     return m.group(1) if m else None

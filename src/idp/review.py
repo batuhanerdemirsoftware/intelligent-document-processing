@@ -15,13 +15,40 @@ INTS = {"renewal_period_months", "notice_period_days", "payment_terms_days"}
 BOOLS = {"auto_renewal"}
 LISTS = {"clauses"}
 EDITABLE = {
-    "invoice": ["supplier_name", "supplier_vat_id", "invoice_number", "issue_date", "due_date",
-                "currency", "subtotal", "tax_rate", "tax_amount", "total"],
-    "receipt": ["merchant_name", "receipt_date", "currency", "total", "tax_amount",
-                "payment_method"],
-    "contract": ["title", "party_a", "party_b", "effective_date", "end_date", "auto_renewal",
-                 "renewal_period_months", "notice_period_days", "payment_terms_days",
-                 "governing_law", "liability_cap", "clauses"],
+    "invoice": [
+        "supplier_name",
+        "supplier_vat_id",
+        "invoice_number",
+        "issue_date",
+        "due_date",
+        "currency",
+        "subtotal",
+        "tax_rate",
+        "tax_amount",
+        "total",
+    ],
+    "receipt": [
+        "merchant_name",
+        "receipt_date",
+        "currency",
+        "total",
+        "tax_amount",
+        "payment_method",
+    ],
+    "contract": [
+        "title",
+        "party_a",
+        "party_b",
+        "effective_date",
+        "end_date",
+        "auto_renewal",
+        "renewal_period_months",
+        "notice_period_days",
+        "payment_terms_days",
+        "governing_law",
+        "liability_cap",
+        "clauses",
+    ],
 }
 
 
@@ -45,12 +72,18 @@ def _typed(name: str, raw: Any) -> Any:
 
 def _field(name: str, data: dict[str, Any]) -> Field:
     box = data.get("box")
-    return Field(_typed(name, data.get("value")), float(data["confidence"]), data["source"],
-                 data.get("page"), tuple(box) if box else None, data.get("raw") or "")
+    return Field(
+        _typed(name, data.get("value")),
+        float(data["confidence"]),
+        data["source"],
+        data.get("page"),
+        tuple(box) if box else None,
+        data.get("raw") or "",
+    )
 
 
 def from_json(data: dict[str, Any]) -> Extraction:
-    """The inverse of Extraction.to_json()."""
+    """Rebuild an Extraction from its to_json() form."""
     ex = Extraction(data["doc_type"], float(data["doc_type_confidence"]), data["language"])
     ex.fields = {k: _field(k, v) for k, v in data["fields"].items()}
     ex.items = [Item(**{k: _field(k, v) for k, v in it.items()}) for it in data["items"]]
@@ -63,6 +96,7 @@ def parse_input(name: str, text: str) -> Any:
     text = text.strip()
     if text == "":
         return None
+    value: Any
     try:
         if name in DATES:
             value = parse_date(text) or date.fromisoformat(text)
@@ -100,8 +134,12 @@ def apply_edit(ex: Extraction, name: str, text: str) -> tuple[Any, Any, float]:
     if name.startswith("items."):
         _, index, cell = name.split(".")
         i = int(index)
-        if not 0 <= i < len(ex.items) or cell not in ("description", "quantity", "unit_price",
-                                                       "amount"):
+        if not 0 <= i < len(ex.items) or cell not in (
+            "description",
+            "quantity",
+            "unit_price",
+            "amount",
+        ):
             raise EditError("no such line item cell")
         old = getattr(ex.items[i], cell)
         value = parse_input(cell, text) if cell != "description" else text.strip()[:200]
@@ -111,6 +149,12 @@ def apply_edit(ex: Extraction, name: str, text: str) -> tuple[Any, Any, float]:
         raise EditError("this field cannot be edited")
     previous = ex.fields.get(name)
     value = parse_input(name, text)
-    ex.fields[name] = Field(value, 1.0, "human", previous.page if previous else None,
-                            previous.box if previous else None, previous.raw if previous else "")
+    ex.fields[name] = Field(
+        value,
+        1.0,
+        "human",
+        previous.page if previous else None,
+        previous.box if previous else None,
+        previous.raw if previous else "",
+    )
     return (previous.value if previous else None), value, (previous.confidence if previous else 0.0)

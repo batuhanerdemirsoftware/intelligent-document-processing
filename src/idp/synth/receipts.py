@@ -18,12 +18,30 @@ from idp.synth.locale import fmt_amount, fmt_money, fmt_qty
 WIDTH = 227.0  # 80 mm
 CENT = Decimal("0.01")
 WORDS = {
-    "en": {"total": "TOTAL", "vat": "incl. VAT {rate}%", "card": "Paid by card", "cash": "Paid in cash",
-           "thanks": "Thank you!", "vat_no": "VAT No."},
-    "de": {"total": "SUMME", "vat": "enth. MwSt. {rate} %", "card": "Kartenzahlung", "cash": "Bar bezahlt",
-           "thanks": "Vielen Dank!", "vat_no": "USt-IdNr."},
-    "fr": {"total": "TOTAL TTC", "vat": "dont TVA {rate} %", "card": "Payé par carte",
-           "cash": "Payé en espèces", "thanks": "Merci de votre visite !", "vat_no": "N° TVA"},
+    "en": {
+        "total": "TOTAL",
+        "vat": "incl. VAT {rate}%",
+        "card": "Paid by card",
+        "cash": "Paid in cash",
+        "thanks": "Thank you!",
+        "vat_no": "VAT No.",
+    },
+    "de": {
+        "total": "SUMME",
+        "vat": "enth. MwSt. {rate} %",
+        "card": "Kartenzahlung",
+        "cash": "Bar bezahlt",
+        "thanks": "Vielen Dank!",
+        "vat_no": "USt-IdNr.",
+    },
+    "fr": {
+        "total": "TOTAL TTC",
+        "vat": "dont TVA {rate} %",
+        "card": "Payé par carte",
+        "cash": "Payé en espèces",
+        "thanks": "Merci de votre visite !",
+        "vat_no": "N° TVA",
+    },
 }
 
 
@@ -45,17 +63,28 @@ def make_spec(rng: random.Random, merchant_index: int) -> ReceiptSpec:
     lines = []
     for desc, price in rng.sample(pool, k=rng.randint(1, min(4, len(pool)))):
         qty = Decimal(rng.randint(1, 3))
-        lines.append(LineItem(description=desc, quantity=qty, unit_price=price,
-                              amount=(qty * price).quantize(CENT)))
+        lines.append(
+            LineItem(
+                description=desc,
+                quantity=qty,
+                unit_price=price,
+                amount=(qty * price).quantize(CENT),
+            )
+        )
     total = sum((li.amount for li in lines), Decimal(0))
     tax = (total * rate / (100 + rate)).quantize(CENT, ROUND_HALF_UP)
     truth = ReceiptData(
-        merchant_name=name, receipt_date=date(2026, 2, 1) + timedelta(days=rng.randint(0, 240)),
-        currency=currency, line_items=lines, tax_amount=tax, total=total,  # type: ignore[arg-type]
+        merchant_name=name,
+        receipt_date=date(2026, 2, 1) + timedelta(days=rng.randint(0, 240)),
+        currency=currency,
+        line_items=lines,
+        tax_amount=tax,
+        total=total,
         payment_method=rng.choice(["card", "cash"]),
     )
-    return ReceiptSpec(truth=truth, lang=lang, rate=rate,
-                       time=f"{rng.randint(7, 21):02d}:{rng.randint(0, 59):02d}")
+    return ReceiptSpec(
+        truth=truth, lang=lang, rate=rate, time=f"{rng.randint(7, 21):02d}:{rng.randint(0, 59):02d}"
+    )
 
 
 def render(spec: ReceiptSpec, path: Path) -> None:

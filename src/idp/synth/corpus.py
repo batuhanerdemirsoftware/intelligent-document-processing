@@ -37,8 +37,9 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
     items: list[Item] = []
     specs: dict[str, invoices.InvoiceSpec] = {}
 
-    def add_invoice(n: int, supplier: Any, layout: str, *, scan_as: str | None = None,
-                    error: bool = False) -> Item:
+    def add_invoice(
+        n: int, supplier: Any, layout: str, *, scan_as: str | None = None, error: bool = False
+    ) -> Item:
         spec = invoices.make_spec(rng, supplier, layout, error=error)
         doc_id = f"inv-{n:02d}"
         specs[doc_id] = spec
@@ -49,10 +50,20 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
             file = f"{doc_id}-scan.{scan_as}"
             scan(pdf, out / file, rng)
             pdf.unlink()
-        item = Item(doc_id, file, "invoice", spec.lang, layout, scan_as is not None,
-                    spec.truth.model_dump(mode="json"),
-                    {"arithmetic_error": error, "unknown_supplier": not supplier.known,
-                     "duplicate_of": None})
+        item = Item(
+            doc_id,
+            file,
+            "invoice",
+            spec.lang,
+            layout,
+            scan_as is not None,
+            spec.truth.model_dump(mode="json"),
+            {
+                "arithmetic_error": error,
+                "unknown_supplier": not supplier.known,
+                "duplicate_of": None,
+            },
+        )
         items.append(item)
         return item
 
@@ -68,12 +79,17 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
         n += 1
     formats = ["pdf", "png", "jpg", "pdf", "png"]
     for i in range(10):  # scanned invoices
-        add_invoice(n, suppliers[(i * 7 + 2) % len(suppliers)], invoices.LAYOUTS[(i + 1) % 3],
-                    scan_as=formats[i % len(formats)])
+        add_invoice(
+            n,
+            suppliers[(i * 7 + 2) % len(suppliers)],
+            invoices.LAYOUTS[(i + 1) % 3],
+            scan_as=formats[i % len(formats)],
+        )
         n += 1
     for i in range(6):  # held-out layout: wording the rules were never written for
-        add_invoice(n, suppliers[(i * 3 + 2) % len(suppliers)], "letter",
-                    scan_as="pdf" if i >= 4 else None)
+        add_invoice(
+            n, suppliers[(i * 3 + 2) % len(suppliers)], "letter", scan_as="pdf" if i >= 4 else None
+        )
         n += 1
     for original in (items[3], items[10]):  # the same invoice sent again, this time scanned
         doc_id = f"inv-{n:02d}"
@@ -82,9 +98,22 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
         file = f"{doc_id}-scan.pdf"
         scan(spec_pdf, out / file, rng)
         spec_pdf.unlink()
-        items.append(Item(doc_id, file, "invoice", original.lang, original.layout, True,
-                          original.truth, {"arithmetic_error": False, "unknown_supplier": False,
-                                           "duplicate_of": original.doc_id}))
+        items.append(
+            Item(
+                doc_id,
+                file,
+                "invoice",
+                original.lang,
+                original.layout,
+                True,
+                original.truth,
+                {
+                    "arithmetic_error": False,
+                    "unknown_supplier": False,
+                    "duplicate_of": original.doc_id,
+                },
+            )
+        )
         n += 1
     for i in range(6):
         spec_r = receipts.make_spec(rng, i)
@@ -96,8 +125,17 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
             file = f"{doc_id}-photo.jpg"
             scan(pdf, out / file, rng, dpi=220)
             pdf.unlink()
-        items.append(Item(doc_id, file, "receipt", spec_r.lang, "thermal", i >= 3,
-                          spec_r.truth.model_dump(mode="json")))
+        items.append(
+            Item(
+                doc_id,
+                file,
+                "receipt",
+                spec_r.lang,
+                "thermal",
+                i >= 3,
+                spec_r.truth.model_dump(mode="json"),
+            )
+        )
     for i in range(6):
         spec_c = contracts.make_spec(rng, suppliers[(i * 3) % len(suppliers)])
         doc_id = f"ctr-{i + 1:02d}"
@@ -108,16 +146,30 @@ def build(out: Path, seed: int = SEED, demo: bool = False) -> list[Item]:
             file = f"{doc_id}-scan.pdf"
             scan(pdf, out / file, rng)
             pdf.unlink()
-        items.append(Item(doc_id, file, "contract", spec_c.lang, "running-text", i >= 4,
-                          spec_c.truth.model_dump(mode="json")))
+        items.append(
+            Item(
+                doc_id,
+                file,
+                "contract",
+                spec_c.lang,
+                "running-text",
+                i >= 4,
+                spec_c.truth.model_dump(mode="json"),
+            )
+        )
     if demo:
-        keep = {"inv-01", "inv-02", "inv-05", "inv-06", "inv-25", "inv-27", "inv-29", "inv-30",
-                "inv-31", "inv-39", "rcp-01", "rcp-04", "ctr-01", "ctr-05"}
+        # text, scanned, held-out layout, unknown supplier, arithmetic error, a duplicate
+        # (inv-45 re-sends inv-04), a photographed receipt and a scanned contract
+        keep = {
+            "inv-01", "inv-02", "inv-04", "inv-25", "inv-27", "inv-29", "inv-30", "inv-39",
+            "inv-43", "inv-45", "rcp-01", "rcp-04", "ctr-01", "ctr-05",
+        }
         for item in items:
             if item.doc_id not in keep:
                 (out / item.file).unlink()
         items = [i for i in items if i.doc_id in keep]
     (out / "manifest.json").write_text(
         json.dumps([i.__dict__ for i in items], indent=1, ensure_ascii=False) + "\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     return items

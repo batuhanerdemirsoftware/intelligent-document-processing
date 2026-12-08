@@ -66,7 +66,7 @@ known-first-party = ["idp", "tests"]
 "migrations/**" = ["D", "S608"]
 "capture/**" = ["D", "S"]
 "scripts/**" = ["D"]
-"src/idp/synth/**" = ["S311"]
+"src/idp/synth/**" = ["E501", "S311"]
 
 [tool.mypy]
 strict = true

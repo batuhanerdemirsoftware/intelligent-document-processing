@@ -81,9 +81,13 @@ class GoogleSheets:
     SCOPE = "https://www.googleapis.com/auth/spreadsheets"
     TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - an endpoint, not a secret
 
-    def __init__(self, sheet_id: str, service_account_file: Path,
-                 base_url: str = "https://sheets.googleapis.com/v4",
-                 client: httpx.Client | None = None) -> None:
+    def __init__(
+        self,
+        sheet_id: str,
+        service_account_file: Path,
+        base_url: str = "https://sheets.googleapis.com/v4",
+        client: httpx.Client | None = None,
+    ) -> None:
         if not sheet_id:
             raise PermanentExportError("GOOGLE_SHEET_ID is not set")
         self.sheet_id = sheet_id
@@ -97,16 +101,27 @@ class GoogleSheets:
             return self._token[0]
         from google.auth import crypt, jwt
 
-        signer = crypt.RSASigner.from_service_account_info(self.account)
+        signer = crypt.RSASigner.from_service_account_info(self.account)  # type: ignore[no-untyped-call]
         issued = int(time.time())
-        assertion = jwt.encode(signer, {
-            "iss": self.account["client_email"], "scope": self.SCOPE, "aud": self.TOKEN_URL,
-            "iat": issued, "exp": issued + 3600,
-        })
-        response = self._call("POST", self.TOKEN_URL, data={
-            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-            "assertion": assertion.decode() if isinstance(assertion, bytes) else assertion,
-        }, auth=False)
+        assertion = jwt.encode(  # type: ignore[no-untyped-call]
+            signer,
+            {
+                "iss": self.account["client_email"],
+                "scope": self.SCOPE,
+                "aud": self.TOKEN_URL,
+                "iat": issued,
+                "exp": issued + 3600,
+            },
+        )
+        response = self._call(
+            "POST",
+            self.TOKEN_URL,
+            data={
+                "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                "assertion": assertion.decode() if isinstance(assertion, bytes) else assertion,
+            },
+            auth=False,
+        )
         body = response.json()
         self._token = (body["access_token"], issued + int(body.get("expires_in", 3600)))
         return self._token[0]
@@ -126,11 +141,16 @@ class GoogleSheets:
     def append(self, doc_type: str, row: list[str]) -> str:
         """Append unless column A already has this document id."""
         title = SHEETS[doc_type]
-        ids = self._call("GET", f"{self.base}/spreadsheets/{self.sheet_id}/values/{title}!A:A").json()
+        ids = self._call(
+            "GET", f"{self.base}/spreadsheets/{self.sheet_id}/values/{title}!A:A"
+        ).json()
         if any(r and r[0] == row[0] for r in ids.get("values", [])):
             return f"{title}#{row[0]}"
         values = [row] if ids.get("values") else [COLUMNS[doc_type], row]
-        self._call("POST", f"{self.base}/spreadsheets/{self.sheet_id}/values/{title}!A1:append",
-                   params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"},
-                   json={"values": values})
+        self._call(
+            "POST",
+            f"{self.base}/spreadsheets/{self.sheet_id}/values/{title}!A1:append",
+            params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"},
+            json={"values": values},
+        )
         return f"{title}#{row[0]}"

@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from rapidfuzz import fuzz
 
-from idp.documents.model import Document, Line, Phrase, union
+from idp.documents.model import Box, Document, Line, Phrase, union
 from idp.extraction.anchors import Hit, find_labels, first_hit, norm, value_near
 from idp.extraction.parse import (
     find_amounts,
@@ -21,35 +21,125 @@ from idp.extraction.parse import (
 from idp.extraction.result import Extraction, Field, Item
 
 LABELS: dict[str, list[str]] = {
-    "invoice_number": ["invoice no.", "invoice number", "invoice #", "invoice nr", "rechnungsnr.",
-                       "rechnungsnummer", "rechnung nr.", "n° de facture", "facture n°",
-                       "numéro de facture"],
-    "issue_date": ["invoice date", "date of issue", "date", "rechnungsdatum", "datum",
-                   "date de facture", "date d'émission"],
-    "due_date": ["due date", "payment due", "due", "fällig am", "fälligkeit", "zahlungsziel",
-                 "échéance", "date d'échéance"],
-    "subtotal": ["subtotal", "net amount", "net total", "total net", "zwischensumme",
-                 "nettobetrag", "summe netto", "total ht", "montant ht", "sous-total"],
+    "invoice_number": [
+        "invoice no.",
+        "invoice number",
+        "invoice #",
+        "invoice nr",
+        "rechnungsnr.",
+        "rechnungsnummer",
+        "rechnung nr.",
+        "n° de facture",
+        "facture n°",
+        "numéro de facture",
+    ],
+    "issue_date": [
+        "invoice date",
+        "date of issue",
+        "date",
+        "rechnungsdatum",
+        "datum",
+        "date de facture",
+        "date d'émission",
+    ],
+    "due_date": [
+        "due date",
+        "payment due",
+        "due",
+        "fällig am",
+        "fälligkeit",
+        "zahlungsziel",
+        "échéance",
+        "date d'échéance",
+    ],
+    "subtotal": [
+        "subtotal",
+        "net amount",
+        "net total",
+        "total net",
+        "zwischensumme",
+        "nettobetrag",
+        "summe netto",
+        "total ht",
+        "montant ht",
+        "sous-total",
+    ],
     "tax_amount": ["vat", "tax", "mwst.", "umsatzsteuer", "ust.", "tva"],
-    "total": ["total due", "amount due", "total", "balance due", "gesamtbetrag",
-              "rechnungsbetrag", "gesamtsumme", "total ttc", "net à payer", "montant ttc"],
+    "total": [
+        "total due",
+        "amount due",
+        "total",
+        "balance due",
+        "gesamtbetrag",
+        "rechnungsbetrag",
+        "gesamtsumme",
+        "total ttc",
+        "net à payer",
+        "montant ttc",
+    ],
     # Longer labels that must *not* be read as the fields above.
-    "_vat_id": ["vat no.", "vat reg. no.", "vat id", "vat number", "tva intracom.", "n° tva",
-                "ust-idnr.", "ust-id"],
+    "_vat_id": [
+        "vat no.",
+        "vat reg. no.",
+        "vat id",
+        "vat number",
+        "tva intracom.",
+        "n° tva",
+        "ust-idnr.",
+        "ust-id",
+    ],
     "_header": ["total ligne", "line total", "unit price", "prix unitaire"],
 }
 HEADER = {
-    "description": ["description", "item", "items", "leistung", "beschreibung", "bezeichnung",
-                    "artikel", "désignation", "designation"],
+    "description": [
+        "description",
+        "item",
+        "items",
+        "leistung",
+        "beschreibung",
+        "bezeichnung",
+        "artikel",
+        "désignation",
+        "designation",
+    ],
     "quantity": ["qty", "quantity", "menge", "anzahl", "qté", "quantité", "qte"],
-    "unit_price": ["unit price", "rate", "price", "einzelpreis", "preis", "prix unitaire", "pu ht",
-                   "unitaire"],
+    "unit_price": [
+        "unit price",
+        "rate",
+        "price",
+        "einzelpreis",
+        "preis",
+        "prix unitaire",
+        "pu ht",
+        "unitaire",
+    ],
     "amount": ["amount", "line total", "total", "betrag", "gesamt", "montant", "total ligne"],
 }
-LEGAL_FORMS = ("ltd", "limited", "gmbh", "sarl", "sas", "llp", "plc", "ag", "kg", "inc", "s.a.",
-               "ug", "bv")
-STOP = ("subtotal", "net amount", "zwischensumme", "nettobetrag", "total ht", "montant ht",
-        "sous-total", "total")
+LEGAL_FORMS = (
+    "ltd",
+    "limited",
+    "gmbh",
+    "sarl",
+    "sas",
+    "llp",
+    "plc",
+    "ag",
+    "kg",
+    "inc",
+    "s.a.",
+    "ug",
+    "bv",
+)
+STOP = (
+    "subtotal",
+    "net amount",
+    "zwischensumme",
+    "nettobetrag",
+    "total ht",
+    "montant ht",
+    "sous-total",
+    "total",
+)
 
 
 def _field(hit: Hit | None, base: float = 0.95) -> Field | None:
@@ -76,8 +166,9 @@ def extract(doc: Document, ex: Extraction, buyer_name: str) -> None:
             ex.fields[name] = _field(hits[0])  # type: ignore[assignment]
     for m in labels["tax_amount"]:
         if (rate := find_percent(m.phrase.text)) is not None:
-            ex.fields["tax_rate"] = Field(rate, 0.95 * m.phrase.conf, "rule", m.page, m.phrase.box,
-                                          m.phrase.text)
+            ex.fields["tax_rate"] = Field(
+                rate, 0.95 * m.phrase.conf, "rule", m.page, m.phrase.box, m.phrase.text
+            )
             break
     _supplier(doc, ex, buyer_name)
     _currency(doc, ex)
@@ -109,24 +200,30 @@ def _supplier(doc: Document, ex: Extraction, buyer_name: str) -> None:
                 candidates.append(phrase)
     if candidates:
         best = max(candidates, key=lambda p: (round(p.height, 3), -p.box[1]))
-        ex.fields["supplier_name"] = Field(best.text, 0.85 * best.conf, "rule", page.number,
-                                           best.box, best.text)
+        ex.fields["supplier_name"] = Field(
+            best.text, 0.85 * best.conf, "rule", page.number, best.box, best.text
+        )
     for p in doc.pages:
         for line in p.lines:
             if vat := find_vat_id(line.text):
                 word = next((w for w in line.words if vat[:4] in w.text.upper()), line.words[0])
-                ex.fields["supplier_vat_id"] = Field(vat, 0.95 * word.conf, "rule", p.number,
-                                                     word.box, line.text)
+                ex.fields["supplier_vat_id"] = Field(
+                    vat, 0.95 * word.conf, "rule", p.number, word.box, line.text
+                )
                 return
 
 
 def _phrase_above(lines: list[Line], phrase: Phrase) -> Phrase | None:
-    x0, y0, x1, _ = phrase.box
+    x0, y0, _, _ = phrase.box
     best = None
     for line in lines:
         for p in line.phrases:
             gap = y0 - p.box[3]
-            if 0 <= gap < phrase.height * 1.2 and abs(p.box[0] - x0) < 0.01 and p.height >= phrase.height * 0.9:
+            if (
+                0 <= gap < phrase.height * 1.2
+                and abs(p.box[0] - x0) < 0.01
+                and p.height >= phrase.height * 0.9
+            ):
                 best = p
     return best
 
@@ -196,19 +293,24 @@ def _rows(page_no: int, lines: list[Line], cols: dict[str, float], height: float
         conf = min(p.conf for p in [*desc, *cells.values()])
         row_box = union([p.box for p in [*desc, *cells.values()]])
 
-        def cell(name: str, value: object, p: Phrase | None) -> Field:
+        def cell(name: str, value: object, p: Phrase | None, row_box: Box = row_box) -> Field:
             if p is None or value is None:
                 return Field(None, 0.0, "rule", page_no, row_box, "")
             return Field(value, 0.95 * p.conf, "rule", page_no, p.box, p.text)
 
         qp, up = cells.get("quantity"), cells.get("unit_price")
-        items.append(Item(
-            description=Field(d_text, 0.95 * conf, "rule", page_no, union([p.box for p in desc]),
-                              d_text),
-            quantity=cell("quantity", parse_quantity(qp.text) if qp else None, qp),
-            unit_price=cell("unit_price", parse_amount(up.text) if up else None, up),
-            amount=Field(amount, 0.95 * amount_p.conf, "rule", page_no, amount_p.box, amount_p.text),
-        ))
+        items.append(
+            Item(
+                description=Field(
+                    d_text, 0.95 * conf, "rule", page_no, union([p.box for p in desc]), d_text
+                ),
+                quantity=cell("quantity", parse_quantity(qp.text) if qp else None, qp),
+                unit_price=cell("unit_price", parse_amount(up.text) if up else None, up),
+                amount=Field(
+                    amount, 0.95 * amount_p.conf, "rule", page_no, amount_p.box, amount_p.text
+                ),
+            )
+        )
     return items
 
 
@@ -218,6 +320,6 @@ def _noise(text: str) -> bool:
 
 
 def money(text: str) -> Decimal | None:
-    """The last amount written with decimals or a currency sign (never a bare "20" of "20 %")."""
+    """Return the last amount with decimals or a currency sign (never "20" of "20 %")."""
     found = find_amounts(text)
     return found[-1][0] if found else None

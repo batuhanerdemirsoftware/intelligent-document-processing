@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import httpx
@@ -31,14 +32,22 @@ class AccountingClient:
             "net_amount": data["subtotal"],
             "tax_amount": data["tax_amount"],
             "gross_amount": data["total"],
-            "lines": [{"description": li["description"], "quantity": li["quantity"],
-                       "unit_price": li["unit_price"], "amount": li["amount"]}
-                      for li in data.get("line_items") or []],
+            "lines": [
+                {
+                    "description": li["description"],
+                    "quantity": li["quantity"],
+                    "unit_price": li["unit_price"],
+                    "amount": li["amount"],
+                }
+                for li in data.get("line_items") or []
+            ],
         }
         try:
             response = self.client.post(
-                f"{self.base}/api/v1/bills", json=payload,
-                headers={"Authorization": f"Bearer {self.token}", "Idempotency-Key": doc_id})
+                f"{self.base}/api/v1/bills",
+                json=payload,
+                headers={"Authorization": f"Bearer {self.token}", "Idempotency-Key": doc_id},
+            )
         except httpx.HTTPError as exc:
             raise ExportError(f"accounting: {type(exc).__name__}") from exc
         if response.status_code in (200, 201):
@@ -46,8 +55,6 @@ class AccountingClient:
         if response.status_code == 429 or response.status_code >= 500:
             raise ExportError(f"accounting HTTP {response.status_code}")
         detail = ""
-        try:
+        with contextlib.suppress(ValueError):
             detail = str(response.json().get("detail", ""))[:200]
-        except ValueError:
-            pass
         raise PermanentExportError(f"accounting HTTP {response.status_code} {detail}".strip())

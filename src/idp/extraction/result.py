@@ -25,8 +25,11 @@ class Field:
     def to_json(self) -> dict[str, Any]:
         """Serialise for storage and the review UI."""
         return {
-            "value": None if self.value is None else str(self.value)
-            if not isinstance(self.value, bool | int | list) else self.value,
+            "value": None
+            if self.value is None
+            else str(self.value)
+            if not isinstance(self.value, bool | int | list)
+            else self.value,
             "confidence": round(self.confidence, 3),
             "source": self.source,
             "page": self.page,
@@ -45,9 +48,13 @@ class Item:
     amount: Field
 
     def fields(self) -> dict[str, Field]:
-        """The four cells by name."""
-        return {"description": self.description, "quantity": self.quantity,
-                "unit_price": self.unit_price, "amount": self.amount}
+        """Return the four cells by name."""
+        return {
+            "description": self.description,
+            "quantity": self.quantity,
+            "unit_price": self.unit_price,
+            "amount": self.amount,
+        }
 
 
 @dataclass
@@ -61,8 +68,12 @@ class Issue:
 
     def to_json(self) -> dict[str, Any]:
         """Serialise."""
-        return {"code": self.code, "severity": self.severity, "message": self.message,
-                "fields": self.fields}
+        return {
+            "code": self.code,
+            "severity": self.severity,
+            "message": self.message,
+            "fields": self.fields,
+        }
 
 
 @dataclass
@@ -77,7 +88,7 @@ class Extraction:
     issues: list[Issue] = field(default_factory=list)
 
     def value(self, name: str) -> Any:
-        """A field's value, or None if it was not found."""
+        """Return a field's value, or None if it was not found."""
         f = self.fields.get(name)
         return f.value if f else None
 

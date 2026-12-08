@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import itertools
+
 from idp.documents.model import Line, Page, Phrase, Word
 
 
@@ -27,7 +29,7 @@ def _phrases(row: list[Word]) -> list[Phrase]:
     char_w = sum(w.box[2] - w.box[0] for w in row) / chars
     gap_limit = max(char_w * 1.6, 0.012)
     out: list[Phrase] = [Phrase([row[0]])]
-    for prev, word in zip(row, row[1:], strict=False):
+    for prev, word in itertools.pairwise(row):
         if word.box[0] - prev.box[2] > gap_limit:
             out.append(Phrase([word]))
         else:

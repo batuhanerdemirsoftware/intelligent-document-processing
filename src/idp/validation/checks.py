@@ -31,20 +31,38 @@ def line_items(ex: Extraction) -> None:
             continue
         if q is None or not _near(q * u, a):
             derived = a / u
-            if derived == derived.to_integral_value() or (derived * 2) == (derived * 2).to_integral_value():
+            if (
+                derived == derived.to_integral_value()
+                or (derived * 2) == (derived * 2).to_integral_value()
+            ):
                 old = q
-                item.quantity = Field(derived.normalize(), 0.6, "derived", item.quantity.page,
-                                      item.quantity.box, item.quantity.raw)
-                ex.issues.append(Issue(
-                    "quantity_derived", "warning",
-                    f"Line {i}: quantity read as {old if old is not None else 'unreadable'}; "
-                    f"{derived.normalize()} makes the line add up (amount ÷ unit price).",
-                    [f"items.{i - 1}.quantity"]))
+                item.quantity = Field(
+                    derived.normalize(),
+                    0.6,
+                    "derived",
+                    item.quantity.page,
+                    item.quantity.box,
+                    item.quantity.raw,
+                )
+                ex.issues.append(
+                    Issue(
+                        "quantity_derived",
+                        "warning",
+                        f"Line {i}: quantity read as {old if old is not None else 'unreadable'}; "
+                        f"{derived.normalize()} makes the line add up (amount ÷ unit price).",
+                        [f"items.{i - 1}.quantity"],
+                    )
+                )
             else:
                 _cap(item.amount)
-                ex.issues.append(Issue(
-                    "line_mismatch", "error",
-                    f"Line {i}: {q} × {u} ≠ {a}.", [f"items.{i - 1}.amount"]))
+                ex.issues.append(
+                    Issue(
+                        "line_mismatch",
+                        "error",
+                        f"Line {i}: {q} × {u} ≠ {a}.",
+                        [f"items.{i - 1}.amount"],
+                    )
+                )
         else:
             for f in item.fields().values():
                 _boost(f, 0.97)
@@ -60,21 +78,37 @@ def invoice_totals(ex: Extraction) -> None:
         lines = sum((it.amount.value for it in ex.items if it.amount.value is not None), Decimal(0))
         ok_sum = _near(lines, sub.value)
         if not ok_sum:
-            ex.issues.append(Issue("lines_vs_subtotal", "error",
-                                   f"Line items add up to {lines}, the subtotal says {sub.value}.",
-                                   ["subtotal"]))
+            ex.issues.append(
+                Issue(
+                    "lines_vs_subtotal",
+                    "error",
+                    f"Line items add up to {lines}, the subtotal says {sub.value}.",
+                    ["subtotal"],
+                )
+            )
     if sub and tax and rate and None not in (sub.value, tax.value, rate.value):
         expected = (sub.value * rate.value / 100).quantize(Decimal("0.01"))
         ok_tax = _near(expected, tax.value)
         if not ok_tax:
-            ex.issues.append(Issue("tax_mismatch", "error",
-                                   f"{rate.value}% of {sub.value} is {expected}, the tax says "
-                                   f"{tax.value}.", ["tax_amount", "tax_rate"]))
+            ex.issues.append(
+                Issue(
+                    "tax_mismatch",
+                    "error",
+                    f"{rate.value}% of {sub.value} is {expected}, the tax says {tax.value}.",
+                    ["tax_amount", "tax_rate"],
+                )
+            )
     if sub and tax and total and None not in (sub.value, tax.value, total.value):
         ok_total = _near(sub.value + tax.value, total.value)
         if not ok_total:
-            ex.issues.append(Issue("total_mismatch", "error",
-                                   f"{sub.value} + {tax.value} ≠ total {total.value}.", ["total"]))
+            ex.issues.append(
+                Issue(
+                    "total_mismatch",
+                    "error",
+                    f"{sub.value} + {tax.value} ≠ total {total.value}.",
+                    ["total"],
+                )
+            )
     if ok_total:
         for x in (sub, tax, total):
             _boost(x)
@@ -95,9 +129,14 @@ def receipt_totals(ex: Extraction) -> None:
         _boost(total)
     else:
         _cap(total)
-        ex.issues.append(Issue("lines_vs_total", "error",
-                               f"Items add up to {lines}, the receipt total is {total.value}.",
-                               ["total"]))
+        ex.issues.append(
+            Issue(
+                "lines_vs_total",
+                "error",
+                f"Items add up to {lines}, the receipt total is {total.value}.",
+                ["total"],
+            )
+        )
 
 
 def dates(ex: Extraction) -> None:
@@ -107,6 +146,12 @@ def dates(ex: Extraction) -> None:
         a, b = ex.fields.get(start), ex.fields.get(end)
         if a and b and a.value and b.value and b.value < a.value:
             _cap(b, 0.4)
-            ex.issues.append(Issue("date_order", "error",
-                                   f"{end.replace('_', ' ')} {b.value} is before "
-                                   f"{start.replace('_', ' ')} {a.value}.", [end]))
+            ex.issues.append(
+                Issue(
+                    "date_order",
+                    "error",
+                    f"{end.replace('_', ' ')} {b.value} is before "
+                    f"{start.replace('_', ' ')} {a.value}.",
+                    [end],
+                )
+            )

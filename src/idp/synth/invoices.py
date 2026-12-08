@@ -15,7 +15,15 @@ from reportlab.pdfgen.canvas import Canvas
 from idp.schema import InvoiceData, LineItem
 from idp.synth import fonts
 from idp.synth.data import BUYER, CATALOG, FOOTER, Supplier
-from idp.synth.locale import HELD_OUT_LABELS, INVOICE_LABELS, TAX_RATES, fmt_amount, fmt_date, fmt_money, fmt_qty
+from idp.synth.locale import (
+    HELD_OUT_LABELS,
+    INVOICE_LABELS,
+    TAX_RATES,
+    fmt_amount,
+    fmt_date,
+    fmt_money,
+    fmt_qty,
+)
 
 W, H = A4
 CENT = Decimal("0.01")
@@ -37,17 +45,27 @@ class InvoiceSpec:
     arithmetic_error: bool = False
 
 
-def make_spec(rng: random.Random, supplier: Supplier, layout: str, *, error: bool = False) -> InvoiceSpec:
+def make_spec(
+    rng: random.Random, supplier: Supplier, layout: str, *, error: bool = False
+) -> InvoiceSpec:
     """Draw random but plausible invoice contents for a supplier."""
     lang = supplier.language
-    items_pool = CATALOG[supplier.category].get(lang) or next(iter(CATALOG[supplier.category].values()))
+    items_pool = CATALOG[supplier.category].get(lang) or next(
+        iter(CATALOG[supplier.category].values())
+    )
     lines: list[LineItem] = []
     for desc, price in rng.sample(items_pool, k=rng.randint(1, min(5, len(items_pool)))):
         hourly = any(w in desc.lower() for w in ("hour", "stunde", "jour", "zeit", "call"))
-        qty = Decimal(rng.choice(["1.5", "2", "2.5", "3"])) if hourly else Decimal(rng.randint(1, 12))
+        qty = (
+            Decimal(rng.choice(["1.5", "2", "2.5", "3"])) if hourly else Decimal(rng.randint(1, 12))
+        )
         lines.append(
-            LineItem(description=desc, quantity=qty, unit_price=price,
-                     amount=(qty * price).quantize(CENT, ROUND_HALF_UP))
+            LineItem(
+                description=desc,
+                quantity=qty,
+                unit_price=price,
+                amount=(qty * price).quantize(CENT, ROUND_HALF_UP),
+            )
         )
     if error:  # the supplier's own mistake: one line total does not match qty x price
         bad = lines[0]
@@ -64,7 +82,7 @@ def make_spec(rng: random.Random, supplier: Supplier, layout: str, *, error: boo
         supplier_vat_id=supplier.vat_id,
         issue_date=issue,
         due_date=issue + timedelta(days=terms),
-        currency=supplier.currency,  # type: ignore[arg-type]
+        currency=supplier.currency,
         line_items=lines,
         subtotal=subtotal,
         tax_rate=rate,
@@ -72,10 +90,14 @@ def make_spec(rng: random.Random, supplier: Supplier, layout: str, *, error: boo
         total=subtotal + tax,
     )
     return InvoiceSpec(
-        truth=truth, supplier=supplier, lang=lang, layout=layout,
+        truth=truth,
+        supplier=supplier,
+        lang=lang,
+        layout=layout,
         labels=HELD_OUT_LABELS[lang] if layout == "letter" else rng.choice(INVOICE_LABELS[lang]),
         terms_days=terms,
-        date_style=rng.randint(0, 1), arithmetic_error=error,
+        date_style=rng.randint(0, 1),
+        arithmetic_error=error,
     )
 
 
@@ -85,8 +107,9 @@ def render(spec: InvoiceSpec, path: Path) -> None:
     canvas = Canvas(str(path), pagesize=A4, invariant=1)
     canvas.setTitle(f"Invoice {spec.truth.invoice_number}")
     canvas.setAuthor(spec.supplier.name)
-    {"classic": _classic, "sidebar": _sidebar, "compact": _compact, "letter": _letter}[
-        spec.layout](canvas, spec)
+    {"classic": _classic, "sidebar": _sidebar, "compact": _compact, "letter": _letter}[spec.layout](
+        canvas, spec
+    )
     canvas.setFont("Sans", 6.5)
     canvas.setFillColor(HexColor("#8a8a8a"))
     canvas.drawCentredString(W / 2, 22, FOOTER)
@@ -118,8 +141,11 @@ def _classic(c: Canvas, spec: InvoiceSpec) -> None:
     c.drawRightString(545, 785, lb["title"])
     c.setFont("Serif", 10)
     for i, (label, value) in enumerate(
-        [(lb["number"], t.invoice_number), (lb["date"], _d(spec, t.issue_date)),
-         (lb["due"], _d(spec, t.due_date))]
+        [
+            (lb["number"], t.invoice_number),
+            (lb["date"], _d(spec, t.issue_date)),
+            (lb["due"], _d(spec, t.due_date)),
+        ]
     ):
         c.drawString(360, 745 - i * 15, label)
         c.drawRightString(545, 745 - i * 15, value)
@@ -155,8 +181,11 @@ def _sidebar(c: Canvas, spec: InvoiceSpec) -> None:
     c.setFont("Arial-Bold", 26)
     c.drawString(200, 775, lb["title"])
     for i, (label, value) in enumerate(
-        [(lb["number"], t.invoice_number), (lb["date"], _d(spec, t.issue_date)),
-         (lb["due"], _d(spec, t.due_date))]
+        [
+            (lb["number"], t.invoice_number),
+            (lb["date"], _d(spec, t.issue_date)),
+            (lb["due"], _d(spec, t.due_date)),
+        ]
     ):
         x = 200 + i * 125
         c.setFont("Arial", 8.5)
@@ -172,8 +201,8 @@ def _sidebar(c: Canvas, spec: InvoiceSpec) -> None:
     c.setFont("Arial", 10)
     for i, line in enumerate(BUYER["lines"]):
         c.drawString(200, 675 - i * 13, line)
-    y = _table(c, spec, top=590, left=200, right=560, font="Arial", zebra=True)
-    _totals(c, spec, y - 22, label_x=390, right=560, font="Arial")
+    end = _table(c, spec, top=590, left=200, right=560, font="Arial", zebra=True)
+    _totals(c, spec, end - 22, label_x=390, right=560, font="Arial")
     c.setFont("Arial", 9)
     c.drawString(200, 100, lb["terms"].format(days=spec.terms_days))
 
@@ -190,9 +219,12 @@ def _compact(c: Canvas, spec: InvoiceSpec) -> None:
     c.setStrokeColor(HexColor("#222222"))
     c.line(45, 752, 550, 752)
     c.setFont("Sans", 9.5)
-    meta = [(lb["number"], t.invoice_number), (lb["date"], _d(spec, t.issue_date)),
-            (lb["due"], _d(spec, t.due_date))]
-    x = 45
+    meta = [
+        (lb["number"], t.invoice_number),
+        (lb["date"], _d(spec, t.issue_date)),
+        (lb["due"], _d(spec, t.due_date)),
+    ]
+    x = 45.0
     for label, value in meta:
         text = f"{label}: {value}"
         c.drawString(x, 736, text)
@@ -205,9 +237,9 @@ def _compact(c: Canvas, spec: InvoiceSpec) -> None:
     y = _table(c, spec, top=620, left=45, right=550, font="Sans", zebra=False, money=True)
     c.setFont("Sans", 10)
     rows = [(lb["subtotal"], t.subtotal), (_tax_label(spec), t.tax_amount), (lb["total"], t.total)]
-    for i, (label, value) in enumerate(rows):
+    for i, (label, amount) in enumerate(rows):
         c.setFont("Sans-Bold" if i == 2 else "Sans", 10)
-        c.drawString(45, y - 25 - i * 15, f"{label}: {_m(spec, value)}")
+        c.drawString(45, y - 25 - i * 15, f"{label}: {_m(spec, amount)}")
     c.setFont("Sans", 9)
     c.drawString(45, 95, f"{lb['iban']}: {s.iban}")
     c.drawString(45, 82, lb["terms"].format(days=spec.terms_days))
@@ -227,8 +259,11 @@ def _letter(c: Canvas, spec: InvoiceSpec) -> None:
     c.rect(330, 700, 220, 72, stroke=1, fill=0)
     c.setFont("Serif", 9.5)
     for i, (label, value) in enumerate(
-        [(lb["number"], t.invoice_number), (lb["date"], _d(spec, t.issue_date)),
-         (lb["due"], _d(spec, t.due_date))]
+        [
+            (lb["number"], t.invoice_number),
+            (lb["date"], _d(spec, t.issue_date)),
+            (lb["due"], _d(spec, t.due_date)),
+        ]
     ):
         c.drawString(340, 752 - i * 19, label)
         c.drawRightString(540, 752 - i * 19, value)
@@ -240,8 +275,15 @@ def _letter(c: Canvas, spec: InvoiceSpec) -> None:
 
 
 def _table(
-    c: Canvas, spec: InvoiceSpec, *, top: float, left: float, right: float, font: str,
-    zebra: bool, money: bool = False,
+    c: Canvas,
+    spec: InvoiceSpec,
+    *,
+    top: float,
+    left: float,
+    right: float,
+    font: str,
+    zebra: bool,
+    money: bool = False,
 ) -> float:
     lb, lang = spec.labels, spec.lang
     qty_x, unit_x = right - 205, right - 105
@@ -254,7 +296,10 @@ def _table(
     c.setStrokeColor(HexColor("#444444"))
     c.line(left, top - 6, right, top - 6)
     y = top - 22
-    fmt = (lambda v: _m(spec, v)) if money else (lambda v: fmt_amount(v, lang))
+
+    def fmt(v: Decimal) -> str:
+        return _m(spec, v) if money else fmt_amount(v, lang)
+
     for i, li in enumerate(spec.truth.line_items):
         if zebra and i % 2 == 0:
             c.setFillColor(HexColor("#f2f5f8"))
@@ -270,7 +315,9 @@ def _table(
     return y
 
 
-def _totals(c: Canvas, spec: InvoiceSpec, y: float, *, label_x: float, right: float, font: str) -> None:
+def _totals(
+    c: Canvas, spec: InvoiceSpec, y: float, *, label_x: float, right: float, font: str
+) -> None:
     t, lb = spec.truth, spec.labels
     rows = [(lb["subtotal"], t.subtotal), (_tax_label(spec), t.tax_amount), (lb["total"], t.total)]
     for i, (label, value) in enumerate(rows):

@@ -9,8 +9,12 @@ Box = tuple[float, float, float, float]  # x0, y0, x1, y1
 
 def union(boxes: list[Box]) -> Box:
     """Smallest box around all boxes."""
-    return (min(b[0] for b in boxes), min(b[1] for b in boxes),
-            max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return (
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    )
 
 
 @dataclass(frozen=True)

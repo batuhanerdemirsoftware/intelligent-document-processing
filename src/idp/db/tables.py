@@ -23,7 +23,6 @@ SCHEMA = "idp"
 metadata = MetaData(schema=SCHEMA)
 
 
-
 documents = Table(
     "documents",
     metadata,
@@ -61,8 +60,12 @@ Index("documents_invoice_key", documents.c.supplier_id, documents.c.invoice_numb
 files = Table(
     "files",
     metadata,
-    Column("document_id", Text, ForeignKey(f"{SCHEMA}.documents.id", ondelete="CASCADE"),
-           primary_key=True),
+    Column(
+        "document_id",
+        Text,
+        ForeignKey(f"{SCHEMA}.documents.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
     Column("data", LargeBinary, nullable=False),
 )
 

@@ -90,8 +90,11 @@ def _read_pdf(data: bytes) -> list[Page]:
             for i, ppage in enumerate(plumb.pages):
                 words = _text_layer(ppage)
                 if sum(len(w.text) for w in words) >= MIN_TEXT_CHARS:
-                    pages.append(finish(Page(i + 1, float(ppage.width), float(ppage.height),
-                                             words, ocr=False)))
+                    pages.append(
+                        finish(
+                            Page(i + 1, float(ppage.width), float(ppage.height), words, ocr=False)
+                        )
+                    )
                 else:
                     image = pdf[i].render(scale=OCR_DPI / 72).to_pil()
                     pages.append(ocr_page(image, i + 1))
@@ -118,9 +121,9 @@ def skew_angle(gray: Image.Image) -> float:
         rows = ink.rotate(angle, resample=Image.Resampling.BILINEAR).resize((1, ink.height))
         values = list(rows.getdata())
         mean = sum(values) / len(values)
-        return sum((v - mean) ** 2 for v in values)
+        return float(sum((v - mean) ** 2 for v in values))
 
-    best = max((a / 10 for a in range(-20, 21, 2)), key=sharpness)
+    best: float = max((a / 10 for a in range(-20, 21, 2)), key=sharpness)
     return max((best + d / 20 for d in (-1, 0, 1)), key=sharpness)
 
 
@@ -139,11 +142,21 @@ def ocr_page(image: Image.Image, number: int) -> Page:
     W, H = gray.size  # noqa: N806
     words = []
     for text, conf, left, top, width, height in zip(
-        data["text"], data["conf"], data["left"], data["top"], data["width"], data["height"],
+        data["text"],
+        data["conf"],
+        data["left"],
+        data["top"],
+        data["width"],
+        data["height"],
         strict=True,
     ):
         if not str(text).strip() or float(conf) < 0:
             continue
-        words.append(Word(str(text), (left / W, top / H, (left + width) / W, (top + height) / H),
-                          max(0.0, min(1.0, float(conf) / 100))))
+        words.append(
+            Word(
+                str(text),
+                (left / W, top / H, (left + width) / W, (top + height) / H),
+                max(0.0, min(1.0, float(conf) / 100)),
+            )
+        )
     return finish(Page(number, float(W), float(H), words, ocr=True))

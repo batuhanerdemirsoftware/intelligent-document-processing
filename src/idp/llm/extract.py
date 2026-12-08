@@ -159,10 +159,22 @@ def fill(ex: Extraction, answer: _Answer, idx: TextIndex) -> None:
         if where:
             span = idx.locate(*where)
             conf = GROUNDED * (span.conf if span else 1.0)
-            ex.fields[name] = Field(value, conf, "llm", span.page if span else None,
-                                    span.box if span else None, idx.text[where[0]:where[1]])
+            ex.fields[name] = Field(
+                value,
+                conf,
+                "llm",
+                span.page if span else None,
+                span.box if span else None,
+                idx.text[where[0] : where[1]],
+            )
         else:
             ex.fields[name] = Field(value, UNGROUNDED, "llm")
-            ex.issues.append(Issue("llm_ungrounded", "warning",
-                                   f"The model's {name.replace('_', ' ')} ({value}) does not "
-                                   "appear in the document.", [name]))
+            ex.issues.append(
+                Issue(
+                    "llm_ungrounded",
+                    "warning",
+                    f"The model's {name.replace('_', ' ')} ({value}) does not "
+                    "appear in the document.",
+                    [name],
+                )
+            )

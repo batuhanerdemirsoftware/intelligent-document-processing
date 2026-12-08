@@ -10,12 +10,48 @@ from decimal import Decimal, InvalidOperation
 MONTHS: dict[str, int] = {}
 for _names in (
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
-    ["january", "february", "march", "april", "may", "june", "july", "august", "september",
-     "october", "november", "december"],
-    ["januar", "februar", "marz", "april", "mai", "juni", "juli", "august", "september",
-     "oktober", "november", "dezember"],
-    ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre",
-     "octobre", "novembre", "decembre"],
+    [
+        "january",
+        "february",
+        "march",
+        "april",
+        "may",
+        "june",
+        "july",
+        "august",
+        "september",
+        "october",
+        "november",
+        "december",
+    ],
+    [
+        "januar",
+        "februar",
+        "marz",
+        "april",
+        "mai",
+        "juni",
+        "juli",
+        "august",
+        "september",
+        "oktober",
+        "november",
+        "dezember",
+    ],
+    [
+        "janvier",
+        "fevrier",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "aout",
+        "septembre",
+        "octobre",
+        "novembre",
+        "decembre",
+    ],
 ):
     for _i, _n in enumerate(_names):
         MONTHS.setdefault(_n, _i + 1)
@@ -69,7 +105,7 @@ def find_amounts(text: str) -> list[tuple[Decimal, str]]:
 
 
 def parse_quantity(text: str) -> Decimal | None:
-    """A quantity: integer or decimal with either mark; None if the text is not a number."""
+    """Parse a quantity: integer or decimal with either mark; None if the text is not a number."""
     t = text.strip().replace(",", ".")
     if not re.fullmatch(r"\d{1,5}(?:\.\d{1,3})?", t):
         return None
@@ -104,25 +140,25 @@ def find_dates(text: str) -> list[tuple[date, str]]:
 
 
 def parse_date(text: str) -> date | None:
-    """The first date in the text."""
+    """Return the first date in the text."""
     dates = find_dates(text)
     return dates[0][0] if dates else None
 
 
 def find_vat_id(text: str) -> str | None:
-    """The first EU/UK VAT registration number, without spaces."""
+    """Return the first EU/UK VAT registration number, without spaces."""
     m = VAT_ID.search(text.upper())
     return m.group(1).replace(" ", "") if m else None
 
 
 def find_percent(text: str) -> Decimal | None:
-    """A percentage such as "19 %" or "20%"."""
+    """Find a percentage such as "19 %" or "20%"."""
     m = _PERCENT.search(text)
     return Decimal(m.group(1).replace(",", ".")) if m else None
 
 
 def find_currency(text: str) -> str | None:
-    """The currency named or symbolised in the text."""
+    """Return the currency named or symbolised in the text."""
     for sign, code in (("€", "EUR"), ("£", "GBP"), ("$", "USD")):
         if sign in text:
             return code
@@ -131,7 +167,7 @@ def find_currency(text: str) -> str | None:
 
 
 def find_int(pattern: str, text: str) -> int | None:
-    """The first integer captured by `pattern` in folded text."""
+    """Return the first integer captured by `pattern` in folded text."""
     m = re.search(pattern, fold(text))
     return int(m.group(1)) if m else None
 

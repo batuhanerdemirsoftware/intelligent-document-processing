@@ -43,8 +43,12 @@ class SupplierMaster:
         """Read the CSV export of the master list."""
         with path.open(encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
-        return cls([MasterSupplier(r["supplier_id"], r["name"], r["vat_id"], r["iban"],
-                                   r["currency"]) for r in rows])
+        return cls(
+            [
+                MasterSupplier(r["supplier_id"], r["name"], r["vat_id"], r["iban"], r["currency"])
+                for r in rows
+            ]
+        )
 
     def match(self, name: str | None, vat_id: str | None) -> Match | None:
         """VAT ID first (exact), then the name (token-order-insensitive fuzzy match)."""

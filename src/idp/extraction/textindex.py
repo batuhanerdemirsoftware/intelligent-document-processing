@@ -27,8 +27,9 @@ class TextIndex:
             for line in page.lines:
                 for word in line.words:
                     parts.append(word.text)
-                    self._spans.append((pos, pos + len(word.text), page.number, word.box,
-                                        word.conf))
+                    self._spans.append(
+                        (pos, pos + len(word.text), page.number, word.box, word.conf)
+                    )
                     pos += len(word.text) + 1
         self.text = " ".join(parts)
 

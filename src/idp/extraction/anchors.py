@@ -5,12 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TypeVar
 
 from idp.documents.model import Box, Document, Line, Phrase
 from idp.extraction.parse import fold
-
-T = TypeVar("T")
 
 
 def norm(text: str) -> str:
@@ -44,9 +41,11 @@ class LabelMatch:
 
 
 def find_labels(doc: Document, table: dict[str, list[str]]) -> dict[str, list[LabelMatch]]:
-    """Match labels at the start of phrases; the longest label wins (so "Total HT" is not "Total")."""
-    entries = sorted(((norm(lbl), name) for name, lbls in table.items() for lbl in lbls),
-                     key=lambda e: -len(e[0]))
+    """Match labels at phrase starts; the longest wins ("Total HT" is not "Total")."""
+    entries = sorted(
+        ((norm(lbl), name) for name, lbls in table.items() for lbl in lbls),
+        key=lambda e: -len(e[0]),
+    )
     found: dict[str, list[LabelMatch]] = {name: [] for name in table}
     for page in doc.pages:
         for li, line in enumerate(page.lines):
@@ -65,7 +64,7 @@ def _strip_label(text: str, label_words: int) -> str:
     return rest.lstrip(" :#.-")
 
 
-def value_near(
+def value_near[T](
     doc: Document, match: LabelMatch, parse: Callable[[str], T | None], below: bool = True
 ) -> Hit | None:
     """Read the value of a label: after it in the phrase, then to its right, then just below."""
@@ -84,7 +83,7 @@ def value_near(
     return None
 
 
-def _below(lines: list[Line], match: LabelMatch, parse: Callable[[str], T | None]) -> Hit | None:
+def _below[T](lines: list[Line], match: LabelMatch, parse: Callable[[str], T | None]) -> Hit | None:
     lx0, _, lx1, ly1 = match.phrase.box
     height = match.phrase.height
     for line in lines[match.line_index + 1 : match.line_index + 3]:
@@ -99,10 +98,10 @@ def _below(lines: list[Line], match: LabelMatch, parse: Callable[[str], T | None
     return None
 
 
-def first_hit(
+def first_hit[T](
     doc: Document, matches: list[LabelMatch], parse: Callable[[str], T | None]
 ) -> Hit | None:
-    """The first label occurrence that has a readable value."""
+    """Return the first label occurrence that has a readable value."""
     for m in matches:
         hit = value_near(doc, m, parse)
         if hit:

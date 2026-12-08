@@ -26,10 +26,10 @@ def same(a: Any, b: Any) -> bool:
     if a is None or b is None:
         return a is b
     if isinstance(b, bool) or isinstance(a, bool):
-        return a == b
+        return bool(a == b)
     if isinstance(b, int | float) or isinstance(a, Decimal):
         try:
-            return Decimal(str(a)) == Decimal(str(b))
+            return bool(Decimal(str(a)) == Decimal(str(b)))
         except ArithmeticError:
             return False
     return " ".join(str(a).split()) == " ".join(str(b).split())
@@ -47,9 +47,13 @@ class Counts:
         """Return the counts plus precision and recall."""
         p = self.correct / self.predicted if self.predicted else None
         r = self.correct / self.expected if self.expected else None
-        return {"predicted": self.predicted, "expected": self.expected, "correct": self.correct,
-                "precision": None if p is None else round(p, 3),
-                "recall": None if r is None else round(r, 3)}
+        return {
+            "predicted": self.predicted,
+            "expected": self.expected,
+            "correct": self.correct,
+            "precision": None if p is None else round(p, 3),
+            "recall": None if r is None else round(r, 3),
+        }
 
 
 @dataclass
@@ -69,6 +73,11 @@ class Report:
     def to_json(self) -> dict[str, Any]:
         """Serialise."""
         rate = len(self.auto_approved_wrong) / self.auto_approved if self.auto_approved else 0.0
+        total = Counts(
+            sum(c.predicted for c in self.fields.values()),
+            sum(c.expected for c in self.fields.values()),
+            sum(c.correct for c in self.fields.values()),
+        )
         return {
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "provider": self.provider,
@@ -78,6 +87,7 @@ class Report:
             "auto_approved_but_wrong": len(self.auto_approved_wrong),
             "auto_approved_but_wrong_rate": round(rate, 3),
             "auto_approved_but_wrong_docs": self.auto_approved_wrong,
+            "overall": total.row(),
             "flags_caught": {k: f"{v[0]}/{v[1]}" for k, v in sorted(self.flags.items())},
             "fields": {k: v.row() for k, v in sorted(self.fields.items())},
             "groups": {k: v.row() for k, v in sorted(self.by_group.items())},
@@ -91,16 +101,18 @@ def _items_match(outcome: Outcome, truth: list[dict[str, Any]]) -> tuple[int, in
     correct = 0
     for g in got:
         for t in left:
-            if (fuzz.ratio(str(g["description"]), t["description"]) >= 90
-                    and all(same(g[k], t[k]) for k in ("quantity", "unit_price", "amount"))):
+            if fuzz.ratio(str(g["description"]), t["description"]) >= 90 and all(
+                same(g[k], t[k]) for k in ("quantity", "unit_price", "amount")
+            ):
                 correct += 1
                 left.remove(t)
                 break
     return len(got), len(truth), correct
 
 
-def run(corpus: Path, provider: Provider | None, master_csv: Path,
-        policy: Policy | None = None) -> Report:
+def run(
+    corpus: Path, provider: Provider | None, master_csv: Path, policy: Policy | None = None
+) -> Report:
     """Process every corpus document in order (duplicates see the earlier ones)."""
     manifest = json.loads((corpus / "manifest.json").read_text(encoding="utf-8"))
     master = SupplierMaster.from_csv(master_csv)
@@ -118,8 +130,9 @@ def run(corpus: Path, provider: Provider | None, master_csv: Path,
             seen.setdefault(k, doc_id)
             return None
 
-        out = process(doc, master=master, buyer_name=BUYER, llm=provider, duplicate_of=dup,
-                      policy=policy)
+        out = process(
+            doc, master=master, buyer_name=BUYER, llm=provider, duplicate_of=dup, policy=policy
+        )
         report.documents += 1
         report.type_correct += out.extraction.doc_type == item["doc_type"]
         truth = item["truth"]
@@ -130,7 +143,9 @@ def run(corpus: Path, provider: Provider | None, master_csv: Path,
         for name, expected in truth.items():
             if name in SKIP:
                 continue
-            got = out.extraction.value(name) if out.extraction.doc_type == item["doc_type"] else None
+            got = (
+                out.extraction.value(name) if out.extraction.doc_type == item["doc_type"] else None
+            )
             c, g = report.fields[f"{item['doc_type']}.{name}"], report.by_group[group]
             for counter in (c, g):
                 counter.expected += expected is not None
@@ -154,8 +169,11 @@ def run(corpus: Path, provider: Provider | None, master_csv: Path,
                 wrong.append("line_items")
         expect = item.get("expect") or {}
         codes = {i.code for i in out.extraction.issues}
-        for flag, code in (("duplicate_of", "duplicate"), ("unknown_supplier", "unknown_supplier"),
-                           ("arithmetic_error", "line_mismatch")):
+        for flag, code in (
+            ("duplicate_of", "duplicate"),
+            ("unknown_supplier", "unknown_supplier"),
+            ("arithmetic_error", "line_mismatch"),
+        ):
             if expect.get(flag):
                 report.flags[code][1] += 1
                 report.flags[code][0] += code in codes
@@ -165,8 +183,15 @@ def run(corpus: Path, provider: Provider | None, master_csv: Path,
             report.auto_approved += 1
             if wrong:
                 report.auto_approved_wrong.append(item["doc_id"])
-        report.docs.append({"doc_id": item["doc_id"], "group": group, "lang": item["lang"],
-                            "decision": out.decision, "wrong": wrong})
+        report.docs.append(
+            {
+                "doc_id": item["doc_id"],
+                "group": group,
+                "lang": item["lang"],
+                "decision": out.decision,
+                "wrong": wrong,
+            }
+        )
     return report
 
 
@@ -176,21 +201,30 @@ def write(report: Report, out: Path) -> None:
     data = report.to_json()
     (out / "report.json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     lines = [
-        f"# Extraction eval ({data['provider']})", "",
+        f"# Extraction eval ({data['provider']})",
+        "",
         f"- Documents: {data['documents']} (document type correct: {data['doc_type_accuracy']})",
         f"- Auto-approved: {data['auto_approved']}; auto-approved but wrong: "
         f"{data['auto_approved_but_wrong']} (rate {data['auto_approved_but_wrong_rate']})",
-        "- Planted problems caught: " + ", ".join(f"{k} {v}" for k, v in data["flags_caught"].items()),
-        "", "| Field | Precision | Recall | Correct / expected |", "|---|---|---|---|",
+        f"- All fields: precision {data['overall']['precision']}, "
+        f"recall {data['overall']['recall']}",
+        "- Planted problems caught: "
+        + ", ".join(f"{k} {v}" for k, v in data["flags_caught"].items()),
+        "",
+        "| Field | Precision | Recall | Correct / expected |",
+        "|---|---|---|---|",
     ]
     for name, row in data["fields"].items():
-        lines.append(f"| {name} | {row['precision']} | {row['recall']} | "
-                     f"{row['correct']}/{row['expected']} |")
+        lines.append(
+            f"| {name} | {row['precision']} | {row['recall']} | "
+            f"{row['correct']}/{row['expected']} |"
+        )
     lines += ["", "| Group | Precision | Recall |", "|---|---|---|"]
     for name, row in data["groups"].items():
         lines.append(f"| {name} | {row['precision']} | {row['recall']} |")
     lines += ["", "| Document | Group | Decision | Wrong fields |", "|---|---|---|---|"]
     for d in data["documents_detail"]:
-        lines.append(f"| {d['doc_id']} | {d['group']} | {d['decision']} | "
-                     f"{', '.join(d['wrong']) or '-'} |")
+        lines.append(
+            f"| {d['doc_id']} | {d['group']} | {d['decision']} | {', '.join(d['wrong']) or '-'} |"
+        )
     (out / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
