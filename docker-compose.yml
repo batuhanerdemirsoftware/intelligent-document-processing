@@ -1,0 +1,191 @@
+name: idp
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: idp:local
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
+x-env: &env
+  LOG_FORMAT: ${LOG_FORMAT:-json}
+  DATABASE_URL: postgresql+psycopg://idp_app:${IDP_APP_PASSWORD:?}@db:5432/idp
+  BUYER_NAME: ${BUYER_NAME:-Alder & Finch Studio GmbH}
+  AUTO_APPROVE_THRESHOLD: ${AUTO_APPROVE_THRESHOLD:-0.9}
+  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+  LLM_DAILY_TOKEN_BUDGET: ${LLM_DAILY_TOKEN_BUDGET:-200000}
+
+services:
+  db:
+    image: postgres:17.12-alpine3.23@sha256:57a828ad76b719bbed499fc30f71754bbe37d78c8c4c990a1a2096380b8d7ca5
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      POSTGRES_DB: postgres
+      IDP_OWNER_PASSWORD: ${IDP_OWNER_PASSWORD:?}
+      IDP_APP_PASSWORD: ${IDP_APP_PASSWORD:?}
+      ACCT_MOCK_DB_PASSWORD: ${ACCT_MOCK_DB_PASSWORD:?}
+      IDP_EXTRA_DATABASES: ${IDP_EXTRA_DATABASES-idp_test}
+      MOCKS_EXTRA_DATABASES: ${MOCKS_EXTRA_DATABASES-mocks_test}
+    networks: [backend]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/db/init-db.sh:/docker-entrypoint-initdb.d/10-init-db.sh:ro
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]  # entrypoint drops to `postgres`
+    healthcheck:
+      # Over TCP: during first-start initialisation PostgreSQL listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d idp"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  # Schema migrations, as the schema owner. Runs once and exits.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    networks: [backend]
+    environment:
+      MIGRATIONS_DATABASE_URL: postgresql+psycopg://idp_owner:${IDP_OWNER_PASSWORD}@db:5432/idp
+    depends_on:
+      db: {condition: service_healthy}
+
+  # Review UI + upload API.
+  app:
+    <<: *app
+    command: ["uvicorn", "idp.web.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+    restart: unless-stopped
+    networks: [default, backend]
+    environment:
+      <<: *env
+      REVIEWER_USERNAME: ${REVIEWER_USERNAME:-reviewer}
+      REVIEWER_PASSWORD: ${REVIEWER_PASSWORD:?}
+      SESSION_SECRET: ${SESSION_SECRET:?}
+      SECURE_COOKIE: ${SECURE_COOKIE:-false}
+      API_TOKEN: ${API_TOKEN:?}
+    ports: ["127.0.0.1:${APP_PORT:-8400}:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  # Reads documents (OCR, rules, LLM, checks) and delivers exports. Scale with --scale worker=N.
+  worker:
+    <<: *app
+    command: ["idp", "worker"]
+    restart: unless-stopped
+    networks: [default, backend]  # default: only for the optional Gemini / Google Sheets APIs
+    environment:
+      <<: *env
+      OMP_THREAD_LIMIT: "1"
+      ACCOUNTING_BASE_URL: ${ACCOUNTING_BASE_URL:-http://accounting-mock:8000}
+      ACCOUNTING_API_TOKEN: ${ACCOUNTING_API_TOKEN:?}
+      SHEET_BACKEND: ${SHEET_BACKEND:-file}
+      EXPORT_DIR: /exports
+      GOOGLE_SHEET_ID: ${GOOGLE_SHEET_ID:-}
+      GOOGLE_SERVICE_ACCOUNT_FILE: ${GOOGLE_SERVICE_ACCOUNT_FILE:-/run/secrets/google-service-account.json}
+      MAX_ATTEMPTS: ${MAX_ATTEMPTS:-5}
+      RETRY_BASE_SECONDS: ${RETRY_BASE_SECONDS:-30}
+    volumes:
+      - exports:/exports  # copy out with: docker compose cp worker:/exports ./exports
+      - ./secrets:/run/secrets:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      accounting-mock: {condition: service_healthy}
+
+  # Stand-in for the accounting system (bills API + read-only ledger page).
+  accounting-mock:
+    <<: *app
+    command: ["uvicorn", "idp.accounting_mock.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+    restart: unless-stopped
+    networks: [default, backend]
+    environment:
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      DATABASE_URL: postgresql+psycopg://acct_mock:${ACCT_MOCK_DB_PASSWORD:?}@db:5432/mocks
+      API_TOKEN: ${ACCOUNTING_API_TOKEN:?}
+      FAULT_INJECTION: ${ACCOUNTING_FAULT_INJECTION:-false}
+    ports: ["127.0.0.1:${ACCOUNTING_PORT:-8401}:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  # One-off commands: `docker compose run --rm cli seed` uploads the synthetic demo set.
+  cli:
+    <<: *app
+    profiles: [tools]
+    entrypoint: ["idp"]
+    networks: [backend]
+    environment:
+      IDP_URL: http://app:8000
+      API_TOKEN: ${API_TOKEN:?}
+
+  tests:
+    profiles: [test]
+    build:
+      context: .
+      target: dev
+    image: idp:dev
+    networks: [backend]
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://idp_app:${IDP_APP_PASSWORD}@db:5432/idp_test
+      TEST_OWNER_DATABASE_URL: postgresql+psycopg://idp_owner:${IDP_OWNER_PASSWORD}@db:5432/idp_test
+      TEST_MOCKS_DATABASE_URL: postgresql+psycopg://acct_mock:${ACCT_MOCK_DB_PASSWORD}@db:5432/mocks_test
+    command: ["pytest", "-p", "no:cacheprovider"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  e2e:
+    profiles: [test]
+    build:
+      context: .
+      target: dev
+    image: idp:dev
+    networks: [backend]
+    environment:
+      E2E: "1"
+      APP_URL: http://app:8000
+      ACCOUNTING_URL: http://accounting-mock:8000
+      API_TOKEN: ${API_TOKEN:?}
+      ACCOUNTING_API_TOKEN: ${ACCOUNTING_API_TOKEN:?}
+      REVIEWER_USERNAME: ${REVIEWER_USERNAME:-reviewer}
+      REVIEWER_PASSWORD: ${REVIEWER_PASSWORD:?}
+    command: ["pytest", "-m", "e2e", "tests/e2e", "-p", "no:cacheprovider", "--no-cov"]
+
+  capture:
+    profiles: [media]
+    build: ./capture
+    image: idp-capture:local
+    networks: [backend]
+    environment:
+      CAPTURE_ALLOWED_HOSTS: app,accounting-mock
+      REVIEWER_USERNAME: ${REVIEWER_USERNAME:-reviewer}
+      REVIEWER_PASSWORD: ${REVIEWER_PASSWORD:?}
+    volumes:
+      - ./docs/media:/out
+      - ./src/idp/web/static/fonts:/fonts:ro
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  backend:
+    internal: true  # no gateway: services only on this network cannot reach the internet
+
+volumes:
+  pgdata:
+  exports:

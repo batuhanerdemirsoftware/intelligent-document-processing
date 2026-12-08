@@ -80,6 +80,7 @@ class Worker:
         for call in outcome.llm_calls:
             self.store.record_llm(doc_id, call)
         extraction = outcome.extraction.to_json()
+        extraction["pages"] = [{"angle": p.angle, "ocr": p.ocr} for p in doc.pages]
         self.store.save_result(
             doc_id,
             {

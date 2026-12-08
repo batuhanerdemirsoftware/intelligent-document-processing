@@ -16,7 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     OMP_THREAD_LIMIT=1 \
     PATH=/opt/venv/bin:$PATH
 WORKDIR /app
-RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin app
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin app \
+ && mkdir /exports && chown app /exports
 
 # --- dependencies first (cached layer), then the project itself ---
 FROM base AS build

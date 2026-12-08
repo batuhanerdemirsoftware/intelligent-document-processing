@@ -1,0 +1,34 @@
+{% from "_icons.html" import icon %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Document review{% endblock %} · Lightbox IDP</title>
+<link rel="stylesheet" href="/static/lightbox.css">
+<script src="/static/lightbox.js" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="/">{{ icon("mark", 26) }}<span>Lightbox<em>IDP</em></span></a>
+  {% if user %}
+  <nav class="nav" aria-label="Main">
+    <a href="/" {% if active == "queue" %}aria-current="page"{% endif %}>Queue
+      {% if counts and counts.get("needs_review") %}<span class="count">{{ counts.get("needs_review") }}</span>{% endif %}</a>
+    <a href="/exports" {% if active == "exports" %}aria-current="page"{% endif %}>Exports
+      {% if counts and counts.get("dead_exports") %}<span class="count bad">{{ counts.get("dead_exports") }}</span>{% endif %}</a>
+  </nav>
+  <form class="who" method="post" action="/logout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <span>{{ user }}</span><button class="link" type="submit">Sign out</button>
+  </form>
+  {% endif %}
+</header>
+{% if flashes %}
+<div class="flashes" role="status">
+  {% for kind, message in flashes %}<p class="flash {{ kind }}">{{ icon("check" if kind == "ok" else "alert", 16) }}{{ message }}</p>{% endfor %}
+</div>
+{% endif %}
+<main id="main" tabindex="-1">{% block main %}{% endblock %}</main>
+</body>
+</html>

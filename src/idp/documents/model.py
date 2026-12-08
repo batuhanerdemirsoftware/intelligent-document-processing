@@ -91,6 +91,7 @@ class Page:
     words: list[Word]
     ocr: bool
     lines: list[Line] = field(default_factory=list)
+    angle: float = 0.0  # deskew rotation applied before OCR (degrees; the viewer repeats it)
 
     @property
     def text(self) -> str:

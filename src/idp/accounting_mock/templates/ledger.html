@@ -1,0 +1,28 @@
+{% from "_icons.html" import icon %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger · mock accounting system</title>
+<link rel="stylesheet" href="/static/lightbox.css">
+</head>
+<body class="ledger">
+<header class="bar"><span class="brand">{{ icon("mark", 24) }}<span>Mock accounting<em>BILLS</em></span></span></header>
+<main class="ledger-sheet">
+  <p class="kicker">Stand-in for the client's accounting system · fictional vendors</p>
+  <h1 class="page-title">Bills booked ({{ bills|length }})</h1>
+  {% if bills %}
+  <table>
+    <thead><tr><th scope="col">Bill</th><th scope="col">Vendor</th><th scope="col">Invoice</th><th scope="col">Issued</th><th scope="col" class="num">Net</th><th scope="col" class="num">Tax</th><th scope="col" class="num">Gross</th><th scope="col">Source</th></tr></thead>
+    <tbody>
+    {% for b in bills %}
+      <tr><td class="mono">{{ b.number }}</td><td>{{ vendors.get(b.vendor_id, b.body.supplier_name) }}</td><td class="mono">{{ b.body.invoice_number }}</td><td class="mono">{{ b.body.issue_date }}</td>
+      <td class="num mono">{{ b.body.net_amount }}</td><td class="num mono">{{ b.body.tax_amount }}</td><td class="num mono"><strong>{{ b.body.gross_amount }} {{ b.body.currency }}</strong></td><td class="mono">{{ b.body.external_ref }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty"><h2>No bills yet.</h2><p>Approved invoices from the review app are booked here.</p></div>
+  {% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{% extends "_base.html" %}
+{% block title %}{{ status }}{% endblock %}
+{% block main %}
+<section class="sheet empty">
+  <p class="big-num">{{ status }}</p>
+  <h1>{{ detail if detail else "Something went wrong." }}</h1>
+  <p><a class="btn" href="/">Back to the queue</a></p>
+</section>
+{% endblock %}

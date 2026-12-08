@@ -1,0 +1,129 @@
+{% extends "_base.html" %}
+{% from "_field.html" import value_text, meter %}
+{% set active = "queue" %}
+{% block title %}{{ doc.filename }}{% endblock %}
+{% block body_class %}review{% endblock %}
+{% block main %}
+{% set st = status_map.get(doc.status, (doc.status, "")) %}
+<div class="review-grid">
+  <section class="lightbox" aria-label="Document pages">
+    <div class="lightbox-bar">
+      <span class="fname">{{ icon("file", 16) }}{{ doc.filename }}</span>
+      <a class="btn ghost small" href="/documents/{{ doc.id }}/original">{{ icon("download", 14) }} Original</a>
+    </div>
+    {% if doc.status in ("queued", "processing") %}
+      <div class="page-wait" data-poll="/ui/status.json"><span class="scan" aria-hidden="true"></span><p>Reading the document…</p></div>
+    {% else %}
+      {% for n in range(1, page_count + 1) %}
+      <figure class="page" id="page-{{ n }}">
+        <img src="/documents/{{ doc.id }}/pages/{{ n }}.png" alt="Page {{ n }} of {{ doc.filename }}" loading="{{ 'eager' if n == 1 else 'lazy' }}">
+        <svg class="boxes" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          {% for b in boxes if b.page == n %}
+          <rect class="hl {{ b.level }}" data-field="{{ b.name }}" x="{{ (b.box[0] * 1000 - 4)|round(1) }}" y="{{ (b.box[1] * 1000 - 3)|round(1) }}" width="{{ ((b.box[2] - b.box[0]) * 1000 + 8)|round(1) }}" height="{{ ((b.box[3] - b.box[1]) * 1000 + 6)|round(1) }}" rx="3"/>
+          {% endfor %}
+        </svg>
+        <figcaption>Page {{ n }} / {{ page_count }}</figcaption>
+      </figure>
+      {% endfor %}
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-label="Extracted data">
+    <header class="panel-head">
+      <p class="kicker">{{ doc.doc_type or "document" }}{% if doc.language %} · {{ doc.language|upper }}{% endif %}{% if doc.ocr == "yes" %} · OCR{% endif %}{% if doc.pages %} · {{ doc.pages }} page{{ "s" if doc.pages > 1 }}{% endif %}</p>
+      <h1>{{ doc.supplier_name or doc.filename }}</h1>
+      <p class="sub"><span class="chip {{ st[1] }}">{{ st[0] }}</span>
+        {% if doc.reviewed_by %}by {{ doc.reviewed_by }}{% endif %}
+        {% if editable and check_count %}<span class="todo">{{ check_count }} field{{ "s" if check_count != 1 }} to check</span>{% endif %}</p>
+    </header>
+
+    {% if doc.status == "failed" %}
+    <div class="callout bad">{{ icon("alert") }}<div><strong>Could not read this file.</strong><p>{{ doc.last_error }}</p>
+      <form method="post" action="/documents/{{ doc.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" type="submit">{{ icon("retry", 14) }} Try again</button></form></div></div>
+    {% endif %}
+    {% if doc.duplicate_of %}
+    <div class="callout bad">{{ icon("alert") }}<div><strong>Possible duplicate.</strong><p>Same supplier and invoice number as <a href="/documents/{{ doc.duplicate_of }}">an earlier document</a>. Paying it twice is the risk: reject unless it is a corrected copy.</p></div></div>
+    {% endif %}
+    {% if issues %}
+    <ul class="issues">
+      {% for i in issues %}<li class="{{ i.severity }}">{{ icon("alert" if i.severity == "error" else "alert", 15) }}<span>{{ i.message }}</span></li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if rows %}
+    {% for group, title in (("check", "Check these"), ("ok", "Read with high confidence")) %}
+      {% set members = rows|selectattr("needs") |list if group == "check" else rows|rejectattr("needs")|list %}
+      {% if members %}
+      <h2 class="group-title {{ group }}">{{ title }} <span>{{ members|length }}</span></h2>
+      <div class="fields">
+      {% for f in members %}
+        <form class="field {{ f.level }}{% if f.issues %} flagged{% endif %}" id="f-{{ f.name }}" data-field="{{ f.name }}" method="post" action="/documents/{{ doc.id }}/fields">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ f.name }}">
+          <label for="v-{{ f.name }}">{{ f.label }}{% if f.required %}<span class="req" title="required">*</span>{% endif %}</label>
+          <div class="value">
+            {% if editable %}
+            <input id="v-{{ f.name }}" name="value" value="{{ value_text(f.value) }}" {% if f.value is none %}placeholder="not found"{% endif %} autocomplete="off">
+            <button class="btn tiny" type="submit">Save</button>
+            {% else %}
+            <output id="v-{{ f.name }}">{{ value_text(f.value) or "—" }}</output>
+            {% endif %}
+          </div>
+          <div class="meta">{{ meter(f.confidence, f.level) }}{% if f.source_label %}<span class="src src-{{ f.source }}">{{ f.source_label }}</span>{% endif %}{% if f.raw and f.raw != value_text(f.value) %}<span class="raw" title="text on the page">“{{ f.raw|truncate(40) }}”</span>{% endif %}</div>
+        </form>
+      {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% endif %}
+
+    {% if items %}
+    <h2 class="group-title">Line items <span>{{ items|length }}</span></h2>
+    <div class="items-wrap">
+    <table class="items">
+      <thead><tr><th scope="col">Description</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Unit</th><th scope="col" class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for it in items %}
+        <tr class="{{ it.level }}" data-field="items.{{ it.index }}" id="f-items-{{ it.index }}">
+        {% for cell in ("description", "quantity", "unit_price", "amount") %}
+          {% set c = it.cells[cell] %}
+          <td class="{{ 'num' if cell != 'description' }}">
+            {% if editable %}
+            <form method="post" action="/documents/{{ doc.id }}/fields"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="items.{{ it.index }}.{{ cell }}">
+              <input name="value" value="{{ value_text(c.value) }}" aria-label="Line {{ it.index + 1 }} {{ cell.replace('_', ' ') }}" autocomplete="off"></form>
+            {% else %}{{ value_text(c.value) or "—" }}{% endif %}
+          </td>
+        {% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+
+    {% if editable %}
+    <form class="decide" method="post" action="/documents/{{ doc.id }}/decision">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="note">Note <span class="opt">(kept in the audit log)</span></label>
+      <textarea id="note" name="note" rows="2" maxlength="500" placeholder="{{ 'Why approve despite the problems?' if errors else 'Optional' }}"></textarea>
+      {% if errors %}<label class="override"><input type="checkbox" name="override" value="true"> Approve anyway ({{ errors|length }} open problem{{ "s" if errors|length != 1 }})</label>{% endif %}
+      <div class="decide-btns">
+        <button class="btn primary" name="action" value="approve" type="submit">{{ icon("check", 16) }} Approve &amp; export</button>
+        <button class="btn danger" name="action" value="reject" type="submit">{{ icon("x", 16) }} Reject</button>
+      </div>
+    </form>
+    {% endif %}
+
+    {% if exports %}
+    <h2 class="group-title">Exports</h2>
+    <ul class="exports">
+      {% for e in exports %}<li><span class="mono">{{ e.target }}</span><span class="chip {{ {'done': 'done', 'dead': 'bad'}.get(e.status, 'busy') }}">{{ e.status }}</span>{% if e.external_id %}<span class="mono ref">{{ e.external_id }}</span>{% endif %}{% if e.last_error %}<span class="err">{{ e.last_error }}</span>{% endif %}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if edits %}
+    <details class="history"><summary>Edit history ({{ edits|length }})</summary>
+      <ol>{% for e in edits %}<li><span class="mono">{{ e.field }}</span>: <s>{{ e.old_value or "empty" }}</s> → <b>{{ e.new_value or "empty" }}</b> <span class="by">{{ e.actor }}, {{ e.at.strftime("%d %b %H:%M") }}</span></li>{% endfor %}</ol>
+    </details>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

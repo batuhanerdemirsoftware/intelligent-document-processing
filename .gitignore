@@ -12,3 +12,7 @@ eval/out/
 *.egg-info/
 dist/
 .claude/
+
+# local exports and credentials
+exports/
+secrets/

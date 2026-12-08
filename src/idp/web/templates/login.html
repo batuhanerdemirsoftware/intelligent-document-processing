@@ -1,0 +1,23 @@
+{% extends "_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}bench{% endblock %}
+{% block main %}
+<section class="login">
+  <div class="login-copy">
+    <p class="kicker">Accounts payable · document review</p>
+    <h1>Every field you check is <mark>highlighted</mark> on the page it came from.</h1>
+    <p>Invoices, receipts and contracts are read, validated and only reach you when something is uncertain.</p>
+  </div>
+  <form class="sheet login-form" method="post" action="/login">
+    <h2>Sign in</h2>
+    {% if error %}<p class="flash bad" role="alert">{{ icon("alert", 16) }}{{ error }}</p>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="u">Username</label>
+    <input id="u" name="username" autocomplete="username" required>
+    <label for="p">Password</label>
+    <input id="p" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p class="hint">Demo credentials are in <code>.env</code> (copied from <code>.env.example</code>).</p>
+  </form>
+</section>
+{% endblock %}

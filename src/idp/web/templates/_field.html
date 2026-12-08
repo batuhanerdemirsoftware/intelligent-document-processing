@@ -1,0 +1,6 @@
+{% macro value_text(v) -%}
+{%- if v is none -%}{%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no{%- elif v is iterable and v is not string -%}{{ v|join(", ") }}{%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+{% macro meter(conf, level) -%}
+<span class="meter {{ level }}" title="confidence {{ '%.0f'|format(conf * 100) }}%"><span class="ticks" aria-hidden="true">{% for t in range(5) %}<i class="{{ 'on' if conf * 5 > t + 0.25 }}"></i>{% endfor %}</span><span class="pct">{{ '%.0f'|format(conf * 100) }}%</span></span>
+{%- endmacro %}

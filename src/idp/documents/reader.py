@@ -159,4 +159,36 @@ def ocr_page(image: Image.Image, number: int) -> Page:
                 max(0.0, min(1.0, float(conf) / 100)),
             )
         )
-    return finish(Page(number, float(W), float(H), words, ocr=True))
+    page = finish(Page(number, float(W), float(H), words, ocr=True))
+    page.angle = angle if abs(angle) >= 0.1 else 0.0
+    return page
+
+
+def render_page(upload: Upload, number: int, angle: float = 0.0, width: int = 1100) -> bytes:
+    """Render one page as PNG for the review screen, rotated like the OCR saw it."""
+    if upload.media_type == "application/pdf":
+        pdf = pdfium.PdfDocument(upload.data)
+        try:
+            if not 1 <= number <= len(pdf):
+                raise RejectedError("no such page")
+            page = pdf[number - 1]
+            image = page.render(scale=width / page.get_width()).to_pil()
+        finally:
+            pdf.close()
+    else:
+        try:
+            image = Image.open(io.BytesIO(upload.data))
+            if number > getattr(image, "n_frames", 1) or number < 1:
+                raise RejectedError("no such page")
+            image.seek(number - 1)
+            image = image.convert("RGB")
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
+            raise RejectedError(f"unreadable image: {type(exc).__name__}") from exc
+        image = image.resize((width, max(1, int(image.height * width / image.width))))
+    if angle:
+        image = image.rotate(
+            angle, resample=Image.Resampling.BICUBIC, fillcolor=(255, 255, 255)
+        )
+    out = io.BytesIO()
+    image.convert("RGB").save(out, format="PNG", optimize=True)
+    return out.getvalue()

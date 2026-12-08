@@ -169,6 +169,7 @@ def revalidate(
         and all(ex.fields.get(f) and ex.fields[f].source == "llm" for f in i.fields)
     ]
     if ex.doc_type == "invoice":
+        ex.fields.pop("supplier_id", None)  # matched again below (the name may have changed)
         _supplier(ex, master)
         checks.line_items(ex)
         checks.invoice_totals(ex)
@@ -244,6 +245,15 @@ def _supplier(ex: Extraction, master: SupplierMaster) -> None:
         )
 
 
+LABELS = {"supplier_vat_id": "Supplier VAT ID", "party_a": "Party A", "party_b": "Party B",
+          "tax_rate": "Tax rate (%)", "auto_renewal": "Renews automatically"}
+
+
+def label_of(name: str) -> str:
+    """Human label of a field name."""
+    return LABELS.get(name) or name.replace("_", " ").replace(".", " ").capitalize()
+
+
 def _typed(ex: Extraction) -> dict[str, Any] | None:
     schema = SCHEMAS[ex.doc_type]
     values: dict[str, Any] = {
@@ -261,7 +271,9 @@ def _typed(ex: Extraction) -> dict[str, Any] | None:
     except ValidationError as exc:
         for err in exc.errors():
             name = ".".join(str(p) for p in err["loc"])
-            ex.issues.append(Issue("schema", "error", f"{name}: {err['msg']}", [name]))
+            label = label_of(name)
+            text = f"{label} is missing." if err["type"] == "missing" else f"{label}: {err['msg']}."
+            ex.issues.append(Issue("schema", "error", text, [name]))
         return None
 
 

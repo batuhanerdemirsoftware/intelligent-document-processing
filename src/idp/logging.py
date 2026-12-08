@@ -65,6 +65,10 @@ def configure_logging(level: str = "INFO", fmt: str = "json") -> None:
     root.handlers = [handler]
     root.setLevel(level.upper())
     logging.getLogger("httpx").setLevel(logging.WARNING)  # we log requests ourselves
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        named = logging.getLogger(name)
+        named.handlers = []  # uvicorn installs its own plain-text handlers: use ours
+        named.propagate = True
 
     structlog.configure(
         processors=[*pre_chain, *final_chain],

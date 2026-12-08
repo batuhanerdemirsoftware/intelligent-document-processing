@@ -11,3 +11,5 @@ htmlcov
 eval/out
 docs/portfolio
 capture
+exports/
+secrets/

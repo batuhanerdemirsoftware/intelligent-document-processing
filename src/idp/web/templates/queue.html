@@ -1,0 +1,67 @@
+{% extends "_base.html" %}
+{% set active = "queue" %}
+{% block title %}Queue{% endblock %}
+{% block main %}
+<section class="desk-head">
+  <div class="tally" aria-label="Queue summary">
+    <div><span class="big-num">{{ counts.get("needs_review", 0) }}</span><span>to check</span></div>
+    <div><span class="big-num">{{ counts.get("auto_approved", 0) + counts.get("approved", 0) + counts.get("exported", 0) }}</span><span>approved</span></div>
+    <div><span class="big-num">{{ counts.get("queued", 0) + counts.get("processing", 0) }}</span><span>reading</span></div>
+    <div class="{{ 'bad' if counts.get('failed') }}"><span class="big-num">{{ counts.get("failed", 0) }}</span><span>failed</span></div>
+  </div>
+  <form class="slot" method="post" action="/upload" enctype="multipart/form-data" data-dropzone>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label class="slot-label" for="files">
+      {{ icon("upload", 22) }}
+      <span><strong>Drop invoices, receipts or contracts</strong><br>PDF (text or scanned), PNG, JPEG or TIFF · up to 20 files, 20 MB each</span>
+    </label>
+    <input id="files" name="files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,application/pdf,image/*" required>
+    <button class="btn primary" type="submit">Upload</button>
+    <p class="slot-busy" hidden>{{ icon("upload", 16) }} Uploading…</p>
+  </form>
+</section>
+
+<nav class="tabs" aria-label="Filter documents">
+  {% for key, label in tabs %}<a href="/?tab={{ key }}" {% if key == tab %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+
+<section class="sheet list" {% if reading %}data-poll="/ui/status.json"{% endif %}>
+  {% if reading %}
+  <ul class="reading" aria-live="polite">
+    {% for d in reading %}
+    <li><span class="scan" aria-hidden="true"></span>{{ icon("file", 16) }}<span class="fname">{{ d.filename }}</span><span class="chip busy">Reading…</span></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  {% if rows %}
+  <table class="docs">
+    <thead><tr><th scope="col">Document</th><th scope="col">Type</th><th scope="col">Supplier / party</th><th scope="col">Number</th><th scope="col" class="num">Total</th><th scope="col">Status</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+    {% for d in rows %}
+      {% set st = status_map.get(d.status, (d.status, "")) %}
+      <tr>
+        <td><a class="doc-link" href="/documents/{{ d.id }}">{{ d.filename }}</a>{% if d.ocr == "yes" %}<span class="tag">OCR</span>{% endif %}</td>
+        <td>{{ d.doc_type or "—" }}</td>
+        <td>{{ d.supplier_name or "—" }}</td>
+        <td class="mono">{{ d.invoice_number or "—" }}</td>
+        <td class="num mono">{{ "{:,.2f}".format(d.total) if d.total is not none else "—" }}</td>
+        <td><span class="chip {{ st[1] }}">{{ st[0] }}</span></td>
+        <td class="why">{% if d.reasons %}{{ d.reasons[0] }}{% if d.reasons|length > 1 %} <span class="more">+{{ d.reasons|length - 1 }}</span>{% endif %}{% elif d.status == "failed" %}<span class="err">{{ d.last_error or "unreadable" }}</span> <form class="inline" method="post" action="/documents/{{ d.id }}/retry"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small" type="submit">{{ icon("retry", 14) }} Retry</button></form>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% elif not reading %}
+  <div class="empty">
+    {% if tab == "review" %}
+      <p class="big-num">0</p><h2>Nothing to check.</h2><p>Documents land here when a field is uncertain or a check fails. Everything else is approved and exported on its own.</p>
+    {% elif tab == "failed" %}
+      <h2>No failed documents.</h2><p>Unreadable or encrypted files show up here with the reason.</p>
+    {% else %}
+      <h2>No documents yet.</h2><p>Drop a file in the slot above, or run <code>docker compose run --rm cli seed</code> for the synthetic demo set.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
