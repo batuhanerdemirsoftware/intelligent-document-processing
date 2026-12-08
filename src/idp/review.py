@@ -91,6 +91,9 @@ def from_json(data: dict[str, Any]) -> Extraction:
     return ex
 
 
+MAX_AMOUNT = 10**10  # far above any real document; keeps totals inside NUMERIC(14, 2)
+
+
 def parse_input(name: str, text: str) -> Any:
     """Parse what a reviewer typed into the field's type; raise EditError if it does not fit."""
     text = text.strip()
@@ -109,9 +112,11 @@ def parse_input(name: str, text: str) -> Any:
         elif name in LISTS:
             value = sorted({c.strip() for c in text.split(",") if c.strip()})
         elif name == "quantity":
-            value = parse_quantity(text)
+            value = parse_quantity(text)  # at most 5 digits before the decimal mark
         elif name in AMOUNTS:
             value = parse_amount(text)
+            if value is not None and abs(value) >= MAX_AMOUNT:
+                raise EditError(f"{name.replace('_', ' ')} is out of range")
         elif name == "currency":
             value = text.upper()
             if value not in ("EUR", "GBP", "USD"):
@@ -122,6 +127,8 @@ def parse_input(name: str, text: str) -> Any:
                 raise EditError("payment method must be card or cash")
         else:
             value = text[:200]
+    except EditError:
+        raise  # already a message for the reviewer (EditError is a ValueError too)
     except (ValueError, InvalidOperation) as exc:
         raise EditError(f"not a valid {name.replace('_', ' ')}") from exc
     if value is None:
@@ -132,17 +139,17 @@ def parse_input(name: str, text: str) -> Any:
 def apply_edit(ex: Extraction, name: str, text: str) -> tuple[Any, Any, float]:
     """Set a field (or `items.N.cell`) from reviewer input; returns (old, new, old confidence)."""
     if name.startswith("items."):
-        _, index, cell = name.split(".")
-        i = int(index)
-        if not 0 <= i < len(ex.items) or cell not in (
-            "description",
-            "quantity",
-            "unit_price",
-            "amount",
-        ):
+        parts = name.split(".")
+        cells = ("description", "quantity", "unit_price", "amount")
+        if len(parts) != 3 or not parts[1].isdigit() or parts[2] not in cells:
+            raise EditError("no such line item cell")
+        i, cell = int(parts[1]), parts[2]
+        if i >= len(ex.items):
             raise EditError("no such line item cell")
         old = getattr(ex.items[i], cell)
         value = parse_input(cell, text) if cell != "description" else text.strip()[:200]
+        if value in (None, ""):
+            raise EditError("a line needs all four cells; correct the value instead of clearing it")
         setattr(ex.items[i], cell, Field(value, 1.0, "human", old.page, old.box, old.raw))
         return old.value, value, old.confidence
     if name not in EDITABLE[ex.doc_type]:

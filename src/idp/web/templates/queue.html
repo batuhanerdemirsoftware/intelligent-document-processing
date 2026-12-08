@@ -16,6 +16,7 @@
       <span><strong>Drop invoices, receipts or contracts</strong><br>PDF (text or scanned), PNG, JPEG or TIFF · up to 20 files, 20 MB each</span>
     </label>
     <input id="files" name="files" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,application/pdf,image/*" required>
+    <p class="slot-chosen" aria-live="polite"></p>
     <button class="btn primary" type="submit">Upload</button>
     <p class="slot-busy" hidden>{{ icon("upload", 16) }} Uploading…</p>
   </form>

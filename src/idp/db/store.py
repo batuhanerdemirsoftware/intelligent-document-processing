@@ -43,6 +43,9 @@ def new_id() -> str:
     return "doc_" + secrets.token_hex(6)
 
 
+STALE_ERROR = "Stopped while working on it (worker crash or out of memory) after the last attempt."
+
+
 class Store:
     """Thin layer over SQLAlchemy Core; each method is one transaction."""
 
@@ -82,14 +85,36 @@ class Store:
         return doc_id, True
 
     # ---------------------------------------------------------------- processing queue
-    def claim(self) -> tuple[str, bytes, str] | None:
-        """Take the next due document (row lock + status change in one statement)."""
+    def claim(self, max_attempts: int = 5) -> tuple[str, bytes, str] | None:
+        """Take the next due document (row lock + status change in one statement).
+
+        A row left in `processing` (worker crash, out of memory) is taken back after
+        STALE_AFTER; once it has used all its attempts it is marked failed instead, so a
+        document that kills the worker cannot loop forever.
+        """
         with self.engine.begin() as conn:
+            stale = (
+                documents.c.status == "processing",
+                documents.c.updated_at < now() - STALE_AFTER,
+            )
+            gave_up = conn.execute(
+                update(documents)
+                .where(*stale, documents.c.attempts >= max_attempts)
+                .values(status="failed", last_error=STALE_ERROR, updated_at=now())
+                .returning(documents.c.id)
+            ).all()
+            for (gone,) in gave_up:
+                conn.execute(
+                    insert(audit_log).values(
+                        action="document.failed",
+                        actor="worker",
+                        document_id=gone,
+                        detail={"error": STALE_ERROR},
+                    )
+                )
             conn.execute(
                 update(documents)
-                .where(
-                    documents.c.status == "processing", documents.c.updated_at < now() - STALE_AFTER
-                )
+                .where(*stale)
                 .values(status="queued", next_attempt_at=now(), updated_at=now())
             )
             due = (
@@ -291,7 +316,13 @@ class Store:
         return bool(done)
 
     def decide(
-        self, doc_id: str, approve: bool, actor: str, data: dict[str, Any] | None, note: str = ""
+        self,
+        doc_id: str,
+        approve: bool,
+        actor: str,
+        data: dict[str, Any] | None,
+        note: str = "",
+        overridden: list[str] | None = None,
     ) -> bool:
         """Approve (then export) or reject a document under review; one decision only."""
         status = "approved" if approve else "rejected"
@@ -317,7 +348,7 @@ class Store:
                     action=f"document.{status}",
                     actor=actor,
                     document_id=doc_id,
-                    detail={"note": note[:500]},
+                    detail={"note": note[:500], "override": overridden or []},
                 )
             )
         return True
@@ -342,9 +373,22 @@ class Store:
                 .on_conflict_do_nothing(index_elements=["document_id", "target"])
             )
 
-    def claim_export(self) -> dict[str, Any] | None:
-        """Claim the next due export with its document's data (locked against other workers)."""
+    def claim_export(self, max_attempts: int = 5) -> dict[str, Any] | None:
+        """Claim the next due export with its document's data (locked against other workers).
+
+        Each claim counts as an attempt and holds a 5-minute lease. A pending export whose
+        lease ran out after its last attempt (the worker died mid-export) is parked as dead.
+        """
         with self.engine.begin() as conn:
+            conn.execute(
+                update(exports)
+                .where(
+                    exports.c.status == "pending",
+                    exports.c.next_attempt_at <= now(),
+                    exports.c.attempts >= max_attempts,
+                )
+                .values(status="dead", last_error=STALE_ERROR, updated_at=now())
+            )
             row = conn.execute(
                 select(
                     exports,

@@ -126,7 +126,7 @@ def create_app(
 
     def bearer(authorization: Annotated[str, Header()] = "") -> None:
         token = s.api_token.get_secret_value()
-        if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
+        if not token or not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
             raise HTTPException(status_code=401, detail="invalid token")
 
     @app.middleware("http")

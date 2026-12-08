@@ -42,7 +42,7 @@ class Worker:
 
     def process_one(self) -> bool:
         """Process the next queued document; False if there was none."""
-        claimed = self.store.claim()
+        claimed = self.store.claim(self.settings.max_attempts)
         if claimed is None:
             return False
         doc_id, data, media = claimed
@@ -77,28 +77,38 @@ class Worker:
             )
             log.exception("document.error", document_id=doc_id, next=status)
             return True
-        for call in outcome.llm_calls:
-            self.store.record_llm(doc_id, call)
-        extraction = outcome.extraction.to_json()
-        extraction["pages"] = [
-            {"angle": p.angle, "ocr": p.ocr, "ratio": round(p.height / max(p.width, 1), 4)}
-            for p in doc.pages
-        ]
-        self.store.save_result(
-            doc_id,
-            {
-                "status": outcome.decision,
-                "doc_type": outcome.extraction.doc_type,
-                "language": outcome.extraction.language,
-                "pages": len(doc.pages),
-                "ocr": "yes" if doc.ocr else "no",
-                "extraction": extraction,
-                "data": outcome.data,
-                "reasons": outcome.reasons,
-                "duplicate_of": outcome.duplicate_of,
-                **key_columns(extraction),
-            },
-        )
+        try:  # a result the database refuses (e.g. an out-of-range total) is a failure too
+            for call in outcome.llm_calls:
+                self.store.record_llm(doc_id, call)
+            extraction = outcome.extraction.to_json()
+            extraction["pages"] = [
+                {"angle": p.angle, "ocr": p.ocr, "ratio": round(p.height / max(p.width, 1), 4)}
+                for p in doc.pages
+            ]
+            self.store.save_result(
+                doc_id,
+                {
+                    "status": outcome.decision,
+                    "doc_type": outcome.extraction.doc_type,
+                    "language": outcome.extraction.language,
+                    "pages": len(doc.pages),
+                    "ocr": "yes" if doc.ocr else "no",
+                    "extraction": extraction,
+                    "data": outcome.data,
+                    "reasons": outcome.reasons,
+                    "duplicate_of": outcome.duplicate_of,
+                    **key_columns(extraction),
+                },
+            )
+        except Exception as exc:
+            status = self.store.fail(
+                doc_id,
+                f"cannot save the result: {type(exc).__name__}",
+                self.settings.max_attempts,
+                self.settings.retry_base_seconds,
+            )
+            log.exception("document.save_error", document_id=doc_id, next=status)
+            return True
         log.info(
             "document.processed",
             document_id=doc_id,
@@ -113,7 +123,7 @@ class Worker:
 
     def export_one(self) -> bool:
         """Deliver the next due export; False if there was none."""
-        job = self.store.claim_export()
+        job = self.store.claim_export(self.settings.max_attempts)
         if job is None:
             return False
         data: dict[str, Any] = job["data"] or {}
@@ -136,17 +146,19 @@ class Worker:
             )
             log.warning("export.dead", export_id=job["id"], target=job["target"], error=str(exc))
             return True
-        except ExportError as exc:
+        except Exception as exc:  # ExportError, and anything unexpected: retried, then parked
+            error = str(exc) if isinstance(exc, ExportError) else f"unexpected {type(exc).__name__}"
             status = self.store.export_failed(
-                job["id"], str(exc), self.settings.max_attempts, self.settings.retry_base_seconds
+                job["id"], error, self.settings.max_attempts, self.settings.retry_base_seconds
             )
             log.warning(
                 "export.retry",
                 export_id=job["id"],
                 target=job["target"],
-                error=str(exc),
+                error=error,
                 next=status,
                 attempt=job["attempts"],
+                exc_info=not isinstance(exc, ExportError),
             )
             return True
         self.store.export_done(job["id"], ref)

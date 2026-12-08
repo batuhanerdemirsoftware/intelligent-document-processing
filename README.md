@@ -57,7 +57,7 @@ Details, trade-offs and the data model are in [ARCHITECTURE.md](ARCHITECTURE.md)
 |---|---|---|
 | Document type correct | 58/58 | 58/58 |
 | Field precision / recall (all fields) | 0.989 / 0.901 | 0.990 / 0.926 |
-| Invoices in the four-layout set, text and scanned | 1.0 / 1.0 | 1.0 / 1.0 |
+| Invoices in the three training layouts, text and scanned | 1.0 / 1.0 | 1.0 / 1.0 |
 | **Invoices in the held-out layout** (labels never seen by the rules) | 1.0 / **0.30** | 1.0 / **0.60** |
 | Receipts photographed | 0.889 / 0.889 | 0.889 / 0.889 |
 | Auto-approved | 28 | 28 |
@@ -86,17 +86,17 @@ Switching to Gemini, Google Sheets or your own accounting system is a few lines 
 ## Reliability and security decisions
 
 - **Idempotent at every step:** a file is stored once (SHA-256), each document is claimed by one worker (`FOR UPDATE SKIP LOCKED`), each export target is one outbox row, and the accounting call carries the document id as `Idempotency-Key`; the spreadsheet adapters skip a document id that is already in the sheet.
-- **Retries with backoff, never silent loss:** a crashed read is retried with exponential backoff and a stale "processing" row is taken back after 10 minutes; LLM rate limits are retried twice (1 s, 4 s) and then the document simply goes to review; a refused export (bad data, unknown vendor, bad credentials) is parked at once, a temporary one is retried up to 5 times.
+- **Retries with backoff, never silent loss:** a crashed read is retried with exponential backoff, a stale "processing" row is taken back after 10 minutes and marked failed once its attempts are used (so a file that crashes the worker cannot loop); LLM rate limits are retried twice (1 s, 4 s) and then the document simply goes to review; a refused export (bad data, unknown vendor, bad credentials) is parked at once; a temporary or unexpected one is retried up to 5 times and then parked; several workers can share the export folder (file lock).
 - **The LLM is fenced and budgeted:** the document is passed as data between tags (fake closing tags are stripped), the answer must be a JSON object with known keys only, every value must be found in the document, and a daily token budget turns the LLM step off when spent. Only token counts and field names are logged, never the document text.
 - **Least privilege:** the app and worker use a role that can read and write rows but cannot change the schema or delete anything; edits, LLM calls and the audit log are append-only for it. The accounting mock has its own role and database.
 - **Review UI:** constant-time login with throttling, `SameSite=Strict` session cookie, CSRF token on every form, a fresh session on login, strict Content-Security-Policy (no inline scripts or styles; the highlight boxes are SVG attributes), spreadsheet-formula injection quoted on export.
-- **Structured JSON logs** with secret redaction (uvicorn's own lines included), `/health` on both services (503 when the database is down), and every failure path above covered by a test.
+- **Structured JSON logs** with secret redaction (uvicorn's own lines included), `/health` on both services (503 when the database is down), and the failure paths above covered by tests (`tests/integration/test_failure_paths.py` holds the ones the independent review found).
 
 ## Tests and quality
 
 | Check | Result |
 |---|---|
-| Unit + integration tests (real PostgreSQL with the production roles, real Tesseract) | 148 passed |
+| Unit + integration tests (real PostgreSQL with the production roles, real Tesseract) | 171 passed |
 | Branch coverage of `src/idp` (generator excluded), gate 80 % | 94 % |
 | End-to-end against the running stack (fault injection on the accounting API) | 6 passed |
 | `ruff`, `mypy --strict` | clean |

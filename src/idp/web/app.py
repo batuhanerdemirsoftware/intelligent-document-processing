@@ -57,7 +57,13 @@ SOURCE = {
 
 
 class LoginThrottle:
-    """At most 5 failed logins per client per 5 minutes (in memory)."""
+    """At most 5 failed logins per client and username per 5 minutes (in memory).
+
+    Keyed on the pair, so behind a proxy that hides client addresses a guesser locks out
+    only the username they guess, not every reviewer. Old entries are dropped.
+    """
+
+    MAX_KEYS = 10_000
 
     def __init__(self, limit: int = 5, window: float = 300.0) -> None:
         self.limit, self.window = limit, window
@@ -75,6 +81,9 @@ class LoginThrottle:
     def fail(self, key: str) -> None:
         """Record a failed attempt."""
         with self._lock:
+            if len(self._fails) >= self.MAX_KEYS:
+                cutoff = time.monotonic() - self.window
+                self._fails = {k: q for k, q in self._fails.items() if q and q[-1] >= cutoff}
             self._fails.setdefault(key, deque()).append(time.monotonic())
 
 
@@ -129,7 +138,7 @@ def csrf_token(request: Request) -> str:
 
 def check_csrf(request: Request, token: str) -> None:
     """Reject a form post without the session's token."""
-    if not hmac.compare_digest(token, request.session.get("csrf", "")):
+    if not hmac.compare_digest(token.encode(), str(request.session.get("csrf", "")).encode()):
         raise HTTPException(status_code=403, detail="This form has expired. Reload the page.")
 
 
@@ -259,13 +268,14 @@ def create_app(settings: AppSettings | None = None, store: Store | None = None) 
         """Check credentials in constant time; throttle repeated failures."""
         check_csrf(request, csrf)
         client = request.client.host if request.client else "unknown"
+        client = f"{client}|{username.casefold()}"
         expected = s.reviewer_password.get_secret_value()
         if throttle.blocked(client):
             error = "Too many attempts. Wait a few minutes."
         elif (
             expected
-            and hmac.compare_digest(username, s.reviewer_username)
-            and hmac.compare_digest(password, expected)
+            and hmac.compare_digest(username.encode(), s.reviewer_username.encode())
+            and hmac.compare_digest(password.encode(), expected.encode())
         ):
             request.session.clear()
             request.session["user"] = username
@@ -468,7 +478,7 @@ def create_app(settings: AppSettings | None = None, store: Store | None = None) 
         """Correct one field; every check runs again with the corrected value."""
         check_csrf(request, csrf)
         doc = _doc(doc_id)
-        anchor = "-".join(name.split(".")[:2])
+        anchor = "-".join(name.split(".")[:3])  # f-<field> or f-items-<n>-<cell>
         back = RedirectResponse(f"/documents/{doc_id}#f-{anchor}", status_code=303)
         if doc["status"] != "needs_review" or not doc.get("extraction"):
             flash(request, "bad", "This document is no longer under review.")
@@ -518,7 +528,8 @@ def create_app(settings: AppSettings | None = None, store: Store | None = None) 
             if errors and not note.strip():
                 flash(request, "bad", "Say why you approve despite the problems.")
                 return RedirectResponse(f"/documents/{doc_id}", status_code=303)
-        if not st.decide(doc_id, action == "approve", who, doc.get("data"), note):
+        overridden = sorted({i["code"] for i in errors}) if action == "approve" else []
+        if not st.decide(doc_id, action == "approve", who, doc.get("data"), note, overridden):
             flash(request, "bad", "This document was already decided.")
             return RedirectResponse(f"/documents/{doc_id}", status_code=303)
         verb = "Approved; export queued." if action == "approve" else "Rejected."
@@ -559,7 +570,7 @@ def create_app(settings: AppSettings | None = None, store: Store | None = None) 
     # ------------------------------------------------------------------ API
     def bearer(authorization: Annotated[str, Header()] = "") -> None:
         token = s.api_token.get_secret_value()
-        if not token or not hmac.compare_digest(authorization, f"Bearer {token}"):
+        if not token or not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
             raise HTTPException(
                 status_code=401, detail="invalid token", headers={"WWW-Authenticate": "Bearer"}
             )

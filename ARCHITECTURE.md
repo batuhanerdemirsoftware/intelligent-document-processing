@@ -30,7 +30,7 @@ flowchart TB
 | Service | Network | Port (localhost only) | Notes |
 |---|---|---|---|
 | `app` | default + backend | 8400 | review UI and upload API; read-only filesystem, no capabilities |
-| `worker` | default + backend | none | default network only for the optional Gemini / Google APIs; scale with `--scale worker=N` |
+| `worker` | default + backend | none | default network only for the optional Gemini / Google APIs; scale with `--scale worker=N` (queue rows are claimed with `SKIP LOCKED`; file exports take a file lock) |
 | `accounting-mock` | default + backend | 8401 | Bearer API + read-only ledger page; optional fault injection for tests |
 | `db` | backend (internal) | none | one role per service |
 | `migrate` | backend | none | Alembic as `idp_owner`, then exits |

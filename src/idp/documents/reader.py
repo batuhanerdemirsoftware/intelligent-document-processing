@@ -17,7 +17,7 @@ from idp.documents.model import Document, Page, Word
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 20
-MAX_PIXELS = 60_000_000  # Pillow's decompression-bomb guard
+MAX_PIXELS = 60_000_000  # per page, images and rendered PDF pages alike
 OCR_DPI = 300
 OCR_LANGS = "eng+deu+fra"
 MIN_TEXT_CHARS = 25  # fewer characters than this on a page means "scanned": OCR it
@@ -63,16 +63,36 @@ def read(upload: Upload) -> Document:
         return Document(_read_pdf(upload.data), upload.media_type)
     try:
         image = Image.open(io.BytesIO(upload.data))
+        _check_pixels(image.width * image.height)
         frames = getattr(image, "n_frames", 1)
         if frames > MAX_PAGES:
             raise RejectedError(f"more than {MAX_PAGES} pages")
         pages = []
         for i in range(frames):
             image.seek(i)
+            _check_pixels(image.width * image.height)
             pages.append(ocr_page(image.copy(), i + 1))
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
         raise RejectedError(f"unreadable image: {type(exc).__name__}") from exc
     return Document(pages, upload.media_type)
+
+
+def _check_pixels(pixels: float) -> None:
+    if pixels > MAX_PIXELS:
+        raise RejectedError(
+            f"page too large ({pixels / 1e6:.0f} M pixels, limit {MAX_PIXELS // 10**6} M)"
+        )
+
+
+def _render(page: Any, scale: float) -> Image.Image:
+    """Render a PDF page, refusing sizes that would exhaust memory (pdfium has no own limit)."""
+    width, height = page.get_size()
+    _check_pixels(width * height * scale * scale)
+    try:
+        image: Image.Image = page.render(scale=scale).to_pil()
+        return image
+    except pdfium.PdfiumError as exc:
+        raise RejectedError(f"cannot render page ({exc})") from exc
 
 
 def _read_pdf(data: bytes) -> list[Page]:
@@ -96,7 +116,7 @@ def _read_pdf(data: bytes) -> list[Page]:
                         )
                     )
                 else:
-                    image = pdf[i].render(scale=OCR_DPI / 72).to_pil()
+                    image = _render(pdf[i], OCR_DPI / 72)
                     pages.append(ocr_page(image, i + 1))
             return pages
     finally:
@@ -172,7 +192,7 @@ def render_page(upload: Upload, number: int, angle: float = 0.0, width: int = 11
             if not 1 <= number <= len(pdf):
                 raise RejectedError("no such page")
             page = pdf[number - 1]
-            image = page.render(scale=width / page.get_width()).to_pil()
+            image = _render(page, width / page.get_width())
         finally:
             pdf.close()
     else:
@@ -181,6 +201,7 @@ def render_page(upload: Upload, number: int, angle: float = 0.0, width: int = 11
             if number > getattr(image, "n_frames", 1) or number < 1:
                 raise RejectedError("no such page")
             image.seek(number - 1)
+            _check_pixels(image.width * image.height)
             image = image.convert("RGB")
         except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as exc:
             raise RejectedError(f"unreadable image: {type(exc).__name__}") from exc

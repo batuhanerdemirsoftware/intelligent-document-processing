@@ -15,7 +15,7 @@ from idp.extraction.result import Extraction, Field, Issue
 from idp.extraction.textindex import TextIndex
 from idp.llm.base import Provider
 from idp.llm.extract import LlmCall, ask, fill
-from idp.schema import ContractData, InvoiceData, LineItem, ReceiptData
+from idp.schema import ContractData, InvoiceData, ReceiptData
 from idp.validation import checks
 from idp.validation.suppliers import SupplierMaster
 
@@ -265,13 +265,12 @@ def _typed(ex: Extraction) -> dict[str, Any] | None:
         k: f.value for k, f in ex.fields.items() if k in schema.model_fields and f.value is not None
     }
     if "line_items" in schema.model_fields:
-        items = []
-        for it in ex.items:
-            cells = {k: f.value for k, f in it.fields().items()}
-            if None not in cells.values():
-                items.append(LineItem(**cells))
-        values["line_items"] = items
-    try:
+        values["line_items"] = [
+            cells
+            for it in ex.items
+            if None not in (cells := {k: f.value for k, f in it.fields().items()}).values()
+        ]
+    try:  # line items are validated here too, so a bad line becomes an issue, not a crash
         return schema.model_validate(values).model_dump(mode="json")
     except ValidationError as exc:
         for err in exc.errors():

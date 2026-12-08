@@ -18,7 +18,11 @@
       e.preventDefault();
       if (e.dataTransfer && e.dataTransfer.files.length) { input.files = e.dataTransfer.files; send(); }
     });
-    input.addEventListener("change", function () { if (input.files.length) { send(); } });
+    // Choosing files with the keyboard does not submit by itself (no surprise context change).
+    var chosen = zone.querySelector(".slot-chosen");
+    input.addEventListener("change", function () {
+      if (chosen) { chosen.textContent = input.files.length ? input.files.length + " file(s) chosen. Press Upload." : ""; }
+    });
     zone.addEventListener("submit", function () { if (busy) { busy.hidden = false; } });
   }
 
@@ -71,7 +75,7 @@
   // After saving a field, put the cursor back where the reviewer was.
   if (window.location.hash.indexOf("#f-") === 0) {
     var target = document.getElementById(window.location.hash.slice(1));
-    var field = target && target.querySelector("input[name=value]");
+    var field = target && (target.matches("input") ? target : target.querySelector("input[name=value]"));
     if (field) { field.focus({ preventScroll: false }); }
   }
 })();

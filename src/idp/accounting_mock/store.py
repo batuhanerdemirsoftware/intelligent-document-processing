@@ -82,6 +82,9 @@ class AccountingStore:
         with self.engine.begin() as conn:
             # Serialise requests with the same key: the first one wins, the rest replay it.
             conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(key))))
+            # ... and requests for the same vendor invoice under different keys (duplicate check).
+            invoice = f"{vendor_id}|{payload['invoice_number']}"
+            conn.execute(select(func.pg_advisory_xact_lock(func.hashtext(invoice))))
             row = conn.execute(select(idempotency).where(idempotency.c.key == key)).first()
             if row is not None:
                 if row.request_sha256 != digest:

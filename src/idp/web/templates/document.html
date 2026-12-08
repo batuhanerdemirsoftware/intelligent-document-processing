@@ -62,7 +62,7 @@
           <label for="v-{{ f.name }}">{{ f.label }}{% if f.required %}<span class="req" title="required">*</span>{% endif %}</label>
           <div class="value">
             {% if editable %}
-            <input id="v-{{ f.name }}" name="value" value="{{ value_text(f.value) }}" {% if f.value is none %}placeholder="not found"{% endif %} autocomplete="off">
+            <input id="v-{{ f.name }}" name="value" value="{{ value_text(f.value) }}" {% if f.value is none %}placeholder="not found"{% endif %}{% if f.required %} aria-required="true"{% endif %} autocomplete="off">
             <button class="btn tiny" type="submit">Save</button>
             {% else %}
             <output id="v-{{ f.name }}">{{ value_text(f.value) or "—" }}</output>
@@ -89,8 +89,8 @@
           <td class="{{ 'num' if cell != 'description' }}">
             {% if editable %}
             <form method="post" action="/documents/{{ doc.id }}/fields"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="items.{{ it.index }}.{{ cell }}">
-              <input name="value" value="{{ value_text(c.value) }}" aria-label="Line {{ it.index + 1 }} {{ cell.replace('_', ' ') }}" autocomplete="off"></form>
-            {% else %}{{ value_text(c.value) or "—" }}{% endif %}
+              <input id="f-items-{{ it.index }}-{{ cell }}" name="value" value="{{ value_text(c.value) }}" aria-label="Line {{ it.index + 1 }} {{ cell.replace('_', ' ') }}{% if it.level != 'high' and loop.first %}, {{ it.level }} confidence: check this line{% endif %}" aria-required="true" autocomplete="off"><button class="sr" type="submit">Save line {{ it.index + 1 }} {{ cell.replace('_', ' ') }}</button></form>
+            {% else %}{{ value_text(c.value) or "—" }}{% if it.level != 'high' and loop.first %}<span class="sr"> ({{ it.level }} confidence)</span>{% endif %}{% endif %}
           </td>
         {% endfor %}
         </tr>

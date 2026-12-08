@@ -102,3 +102,22 @@ def test_render_page_pdf_and_image(corpus: Path, manifest: dict[str, dict[str, A
         render_page(pdf, 2)
     with pytest.raises(RejectedError, match="no such page"):
         render_page(img, 3)
+
+
+def test_oversized_pdf_page_is_rejected_before_rendering() -> None:
+    # 200 x 200 inches without a text layer: rendering it for OCR would need ~3.6 G pixels
+    huge = _pdf(text="", pagesize=(200 * 72, 200 * 72))
+    with pytest.raises(RejectedError, match="page too large"):
+        read(check(huge))
+    with pytest.raises(RejectedError, match="page too large"):
+        render_page(check(_pdf(pagesize=(72, 200 * 72))), 1)  # tall and narrow
+
+
+def test_image_over_the_pixel_limit_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
+    png = io.BytesIO()
+    Image.new("1", (300, 300), 1).save(png, format="PNG")
+    monkeypatch.setattr(reader, "MAX_PIXELS", 50_000)  # Pillow itself only warns up to 2x
+    with pytest.raises(RejectedError, match="page too large"):
+        read(check(png.getvalue()))
+    with pytest.raises(RejectedError, match="page too large"):
+        render_page(check(png.getvalue()), 1)

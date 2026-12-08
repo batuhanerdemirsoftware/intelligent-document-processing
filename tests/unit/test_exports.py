@@ -198,3 +198,20 @@ def test_google_sheets_network_error(service_account: Path) -> None:
     )
     with pytest.raises(ExportError):
         sheets.append("invoice", row("invoice", "d", INVOICE, "a"))
+
+
+def test_file_sheets_corrupt_workbook_is_permanent(tmp_path: Path) -> None:
+    (tmp_path / "documents.xlsx").write_bytes(b"not a zip file")
+    with pytest.raises(PermanentExportError, match="unreadable"):
+        FileSheets(tmp_path).append("invoice", row("invoice", "doc_1", INVOICE, "auto"))
+
+
+def test_file_sheets_concurrent_appends_lose_no_row(tmp_path: Path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    sheets = FileSheets(tmp_path)
+    ids = [f"doc_{i}" for i in range(12)]
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(lambda d: sheets.append("invoice", row("invoice", d, INVOICE, "auto")), ids))
+    ws = load_workbook(tmp_path / "documents.xlsx")["Invoices"]
+    assert sorted(c.value for c in ws["A"][1:]) == sorted(ids)

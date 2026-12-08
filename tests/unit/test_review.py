@@ -111,3 +111,41 @@ def test_edit_guards(docs: dict[str, Document], master: SupplierMaster) -> None:
     assert new == "New text"
     _, new_total, _ = apply_edit(ex, "due_date", "")
     assert new_total is None
+
+
+@pytest.mark.parametrize(
+    "name", ["items.0", "items.x.amount", "items.0.amount.extra", "items.-1.amount"]
+)
+def test_malformed_line_item_names_are_edit_errors(
+    docs: dict[str, Document], master: SupplierMaster, name: str
+) -> None:
+    ex = from_json(process(docs["inv-01"], master=master, buyer_name=BUYER).extraction.to_json())
+    with pytest.raises(EditError, match="no such line"):
+        apply_edit(ex, name, "1")
+
+
+@pytest.mark.parametrize("cell", ["description", "quantity", "amount"])
+def test_a_line_cell_cannot_be_cleared(
+    docs: dict[str, Document], master: SupplierMaster, cell: str
+) -> None:
+    ex = from_json(process(docs["inv-01"], master=master, buyer_name=BUYER).extraction.to_json())
+    with pytest.raises(EditError, match="needs all four cells"):
+        apply_edit(ex, f"items.0.{cell}", "  ")
+
+
+@pytest.mark.parametrize(
+    ("name", "text"), [("total", "1000000000000"), ("unit_price", "99 999 999 999,00")]
+)
+def test_out_of_range_numbers_are_refused(name: str, text: str) -> None:
+    with pytest.raises(EditError, match="out of range"):
+        parse_input(name, text)
+
+
+def test_an_invalid_line_becomes_an_issue_not_a_crash(
+    docs: dict[str, Document], master: SupplierMaster
+) -> None:
+    ex = from_json(process(docs["inv-01"], master=master, buyer_name=BUYER).extraction.to_json())
+    ex.items[0].description.value = "x" * 300  # longer than the schema allows
+    data, decision, _ = revalidate(ex, master=master)
+    assert data is None and decision == "needs_review"
+    assert any(i.code == "schema" for i in ex.issues)

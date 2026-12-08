@@ -7,10 +7,12 @@ that id is not in the sheet yet, so a retried export never writes a second row.
 from __future__ import annotations
 
 import csv
+import fcntl
 import json
 import time
 from pathlib import Path
 from typing import Protocol
+from zipfile import BadZipFile
 
 import httpx
 from openpyxl import Workbook, load_workbook
@@ -41,21 +43,31 @@ class FileSheets:
         """Append to the CSV and the workbook (both skip a document id that is present)."""
         try:
             self.folder.mkdir(parents=True, exist_ok=True)
-            csv_path = self.folder / f"{SHEETS[doc_type].lower()}.csv"
-            existing: set[str] = set()
-            if csv_path.exists():
-                with csv_path.open(encoding="utf-8", newline="") as fh:
-                    existing = {r[0] for r in csv.reader(fh) if r}
-            if row[0] not in existing:
-                new = not csv_path.exists()
-                with csv_path.open("a", encoding="utf-8", newline="") as fh:
-                    writer = csv.writer(fh)
-                    if new:
-                        writer.writerow(COLUMNS[doc_type])
-                    writer.writerow(row)
-            self._xlsx(doc_type, row)
+            # several workers share the folder: one writer at a time (read-modify-write below)
+            with (self.folder / ".lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                return self._append(doc_type, row)
         except OSError as exc:
             raise ExportError(f"cannot write the export files: {exc.strerror}") from exc
+        except (BadZipFile, KeyError, ValueError) as exc:  # corrupt or foreign documents.xlsx
+            raise PermanentExportError(
+                f"documents.xlsx is unreadable ({type(exc).__name__})"
+            ) from exc
+
+    def _append(self, doc_type: str, row: list[str]) -> str:
+        csv_path = self.folder / f"{SHEETS[doc_type].lower()}.csv"
+        existing: set[str] = set()
+        if csv_path.exists():
+            with csv_path.open(encoding="utf-8", newline="") as fh:
+                existing = {r[0] for r in csv.reader(fh) if r}
+        if row[0] not in existing:
+            new = not csv_path.exists()
+            with csv_path.open("a", encoding="utf-8", newline="") as fh:
+                writer = csv.writer(fh)
+                if new:
+                    writer.writerow(COLUMNS[doc_type])
+                writer.writerow(row)
+        self._xlsx(doc_type, row)
         return f"{csv_path.name}#{row[0]}"
 
     def _xlsx(self, doc_type: str, row: list[str]) -> None:
